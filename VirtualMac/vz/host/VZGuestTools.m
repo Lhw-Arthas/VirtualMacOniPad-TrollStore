@@ -1,4 +1,5 @@
 #import "VZGuestTools.h"
+#import "VZMemoryPolicy.h"
 
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -537,6 +538,7 @@ static void VZGuestToolsMarkRemovalComplete(void)
         dictionaryWithContentsOfFile:path];
     if (![configuration isKindOfClass:NSMutableDictionary.class]) return;
     configuration[@"GuestToolsRemovalPending"] = @NO;
+    VZNormalizeMemorySize(configuration);
     [configuration writeToFile:path atomically:YES];
 }
 

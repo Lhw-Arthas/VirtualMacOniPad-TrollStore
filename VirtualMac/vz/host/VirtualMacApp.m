@@ -7,6 +7,7 @@
 #import <QuartzCore/CADisplayLink.h>
 #import "NSViewShim.h"
 #import "VZVMLibraryViewController.h"
+#import "VZMemoryPolicy.h"
 #import "VZAppSettings.h"
 #import "VZDiagnostics.h"
 #import "VZFailureDetailsViewController.h"
@@ -3726,7 +3727,7 @@ static void VZWriteInstallationAttempt(NSString *attemptPath, NSString *state,
     // 4-GiB configuration for every restore; the selected runtime values stay
     // in installationOptions and are written to the completed bundle below.
     static const NSUInteger restoreCPUCount = 4;
-    static const uint64_t restoreMemorySize = 4ULL << 30;
+    static const uint64_t restoreMemorySize = VZ_RESTORE_MEMORY_BYTES;
     NSString *cpu = [@(restoreCPUCount) stringValue];
     NSString *memory = [@(restoreMemorySize) stringValue];
     NSString *storage = [options[@"StorageSize"] stringValue];
@@ -3846,7 +3847,7 @@ static void VZWriteInstallationAttempt(NSString *attemptPath, NSString *state,
            "runtime resources cpu=%llu memory=%lluMiB\n",
            (unsigned long)restoreCPUCount, restoreMemorySize >> 20,
            [options[@"CPUCount"] unsignedLongLongValue],
-           [options[@"MemorySize"] unsignedLongLongValue] >> 20);
+           VZMemorySizeForOptions(options) >> 20);
     UIApplication.sharedApplication.idleTimerDisabled = YES;
     self.installationAttemptPath = attemptPath;
     self.installationRestoreImagePath = url.path;
@@ -3856,7 +3857,7 @@ static void VZWriteInstallationAttempt(NSString *attemptPath, NSString *state,
     self.installationLogPath = logPath;
     self.installationBundlePath = bundlePath;
     self.installationStagingPath = stagingPath;
-    self.installationOptions = options;
+    self.installationOptions = [NSDictionary dictionaryWithDictionary:options];
     self.installationController = [[[VZProgressViewController alloc]
         initWithTitle:VZL(@"Installing macOS")] autorelease];
     self.installationController.statusText = VZL(@"Preparing installation…");
@@ -4846,11 +4847,14 @@ static id makeConfiguration(NSString *bundlePath, NSDictionary *options,
     NSUInteger hostCPUCount = NSProcessInfo.processInfo.activeProcessorCount;
     NSUInteger cpuCount = [options[@"CPUCount"] unsignedIntegerValue];
     cpuCount = MAX((NSUInteger)2, MIN(cpuCount, hostCPUCount));
-    uint64_t physicalMemory = NSProcessInfo.processInfo.physicalMemory;
-    uint64_t memoryLimit = MAX((2ULL << 30),
-        (physicalMemory >> 30) << 30);
-    uint64_t memorySize = [options[@"MemorySize"] unsignedLongLongValue];
-    memorySize = MAX((2ULL << 30), MIN(memorySize, memoryLimit));
+    // Start in Recovery is a per-boot override. Keep normal RAM in the plist.
+    uint64_t memorySize = [options[@"BootRecovery"] boolValue]
+        ? VZ_RESTORE_MEMORY_BYTES : VZMemorySizeForOptions(options);
+    if (!VZCanFitMemorySize(memorySize)) {
+        if (error)
+            *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:ENOMEM userInfo:nil];
+        return nil;
+    }
     ((void(*)(id, SEL, NSUInteger))objc_msgSend)(
         configuration, S("setCPUCount:"), cpuCount);
     ((void(*)(id, SEL, unsigned long long))objc_msgSend)(

@@ -1,4 +1,5 @@
 #import "VZRuntimePaths.h"
+#import "VZMemoryPolicy.h"
 // Headless iPad host for the extracted Virtualization stack. Mirrors the macOS sample's
 // MacOSVirtualMachineConfigurationHelper config (boot loader, block device, graphics,
 // trackpad, keyboard) built against the guest bundle copied from the Mac host, but:
@@ -68,7 +69,12 @@ int main(int argc, char **argv) {
         id config = NEW("VZVirtualMachineConfiguration");
         setObj(config, "setPlatform:", platform);
         ((void(*)(id, SEL, NSUInteger))objc_msgSend)(config, S("setCPUCount:"), 2);
-        ((void(*)(id, SEL, unsigned long long))objc_msgSend)(config, S("setMemorySize:"), 4ULL << 30);
+        NSDictionary *options = [NSDictionary dictionaryWithContentsOfFile:
+            [B stringByAppendingPathComponent:@"VirtualMac.plist"]];
+        uint64_t memorySize = VZMemorySizeForOptions(options);
+        if (!VZCanFitMemorySize(memorySize))
+            return 1;
+        ((void(*)(id, SEL, unsigned long long))objc_msgSend)(config, S("setMemorySize:"), memorySize);
         setObj(config, "setBootLoader:", NEW("VZMacOSBootLoader"));
 
         if (!envEnabled("VZ_NO_GRAPHICS")) {

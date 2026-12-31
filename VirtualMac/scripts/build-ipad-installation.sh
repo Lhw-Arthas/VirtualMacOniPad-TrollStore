@@ -50,6 +50,8 @@ USB_BRIDGE_PROBE="$INSTALL_ROOT/usb-bridge-probe"
 INSTALL_LAUNCHER="$INSTALL_ROOT/install-launcher"
 ENTS="$VZ_REPO_ROOT/vz/patches/installation.ents.xml"
 HOST_ENTS="$VZ_REPO_ROOT/vz/host/VirtualMac.entitlements"
+TOOL_ENTS="$VZ_REPO_ROOT/vz/install/install-macos.entitlements"
+HELPER_ENTS="$VZ_REPO_ROOT/vz/install/restore-helper.entitlements"
 DA_TBD="$VZ_REPO_ROOT/vz/host/DiskArbitration-iOS.tbd"
 COREUTILS_TBD="$VZ_REPO_ROOT/vz/host/CoreUtils-iOS.tbd"
 DISKIMAGES_TBD="$VZ_REPO_ROOT/vz/host/DiskImages-iOS.tbd"
@@ -98,6 +100,8 @@ need_file "$VZ_REPO_ROOT/vz/uncache.py"
 need_file "$VZ_REPO_ROOT/vz/patches/patch_macho_cstring.py"
 need_file "$ENTS"
 need_file "$HOST_ENTS"
+need_file "$TOOL_ENTS"
+need_file "$HELPER_ENTS"
 need_file "$DA_TBD"
 need_file "$COREUTILS_TBD"
 need_file "$DISKIMAGES_TBD"
@@ -467,7 +471,7 @@ ldid -IMobileDevice -S"$ENTS" "$MOBILE_DEVICE_IPADOS14"
 ldid -IMobileDevice -S"$ENTS" "$MOBILE_DEVICE_IPADOS15"
 ldid -IMobileDevice -S"$ENTS" "$MOBILE_DEVICE_IPADOS15_AUTH"
 ldid -IMobileDevice -S"$ENTS" "$MOBILE_DEVICE_IPADOS16"
-ldid -S"$ENTS" "$USBMUXD"
+ldid -S"$HELPER_ENTS" "$USBMUXD"
 codesign --force --sign - \
     --preserve-metadata=entitlements,requirements,flags,runtime "$CRYPTO"
 codesign --force --sign - \
@@ -485,9 +489,9 @@ ldid -S"$ENTS" "$IOKIT14_COMPAT"
 ldid -S"$ENTS" "$SOFTLINKING14_COMPAT"
 ldid -S"$HOST_ENTS" "$HOST_HOOK"
 ldid -S"$HOST_ENTS" "$PROBE"
-ldid -S"$HOST_ENTS" "$INSTALL_TOOL"
+ldid -S"$TOOL_ENTS" "$INSTALL_TOOL"
 ldid -S "$USB_BRIDGE_PROBE"
-ldid -S"$HOST_ENTS" "$INSTALL_LAUNCHER"
+ldid -S"$HELPER_ENTS" "$INSTALL_LAUNCHER"
 
 "$PYTHON" "$VZ_REPO_ROOT/scripts/audit-entitlements.py" \
     "$ENTS" "$INSTALLER" \
@@ -504,7 +508,7 @@ ldid -S"$HOST_ENTS" "$INSTALL_LAUNCHER"
     "$ENTS" "$MOBILE_DEVICE_IPADOS15" \
     "$ENTS" "$MOBILE_DEVICE_IPADOS15_AUTH" \
     "$ENTS" "$MOBILE_DEVICE_IPADOS16" \
-    "$ENTS" "$USBMUXD" \
+    "$HELPER_ENTS" "$USBMUXD" \
     "$ENTS" "$COREUTILS_COMPAT" \
     "$ENTS" "$CRASHREPORTER_COMPAT" \
     "$ENTS" "$DISKIMAGES_COMPAT" \
@@ -515,12 +519,12 @@ ldid -S"$HOST_ENTS" "$INSTALL_LAUNCHER"
     "$ENTS" "$SOFTLINKING14_COMPAT" \
     "$HOST_ENTS" "$HOST_HOOK" \
     "$HOST_ENTS" "$PROBE" \
-    "$HOST_ENTS" "$INSTALL_TOOL" \
+    "$TOOL_ENTS" "$INSTALL_TOOL" \
     - "$CRYPTO" \
     - "$SSL" \
     - "$TRUST_EVALUATION" \
     - "$USB_BRIDGE_PROBE" \
-    "$HOST_ENTS" "$INSTALL_LAUNCHER"
+    "$HELPER_ENTS" "$INSTALL_LAUNCHER"
 
 otool -l "$INSTALLER" |
     awk '/LC_BUILD_VERSION/{show=1; left=7} show && left-- > 0 {print}' |

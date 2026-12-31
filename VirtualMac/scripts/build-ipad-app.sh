@@ -11,7 +11,7 @@ APP="$OUT/VirtualMac.app"
 BIN="$APP/VirtualMac"
 HOOK="$APP/VZHostCompat.dylib"
 DIAGNOSTICS="$OUT/virtualmac-diagnostics"
-ENTS="$VZ_REPO_ROOT/vz/host/VirtualMac.entitlements"
+ENTS="$VZ_REPO_ROOT/vz/host/VirtualMac-Standalone.entitlements"
 
 need_command ldid
 need_command plutil
@@ -107,7 +107,7 @@ done
 
 xcrun --sdk iphoneos clang \
     -arch arm64 -miphoneos-version-min="$VZ_IPADOS_MIN_VERSION" -isysroot "$SDK" -fblocks \
-    -framework AVFAudio -framework CoreImage -framework Foundation \
+    -framework AVFAudio -framework CoreFoundation -framework CoreImage -framework Foundation \
     -framework GameController -framework Metal -framework QuartzCore \
     -framework Security -framework UIKit \
     -framework UniformTypeIdentifiers \
@@ -152,6 +152,6 @@ xcrun --sdk iphoneos clang \
 
 xattr -cr "$APP"
 ldid -Icom.mac.virtual -S"$ENTS" "$BIN"
-ldid -S"$ENTS" "$HOOK"
+ldid -S "$HOOK"
 ldid -S "$DIAGNOSTICS"
 echo "native iPad VM app built: $APP"

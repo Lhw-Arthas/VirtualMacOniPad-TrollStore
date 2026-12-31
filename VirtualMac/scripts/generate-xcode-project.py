@@ -3,6 +3,7 @@
 import hashlib
 import json
 from pathlib import Path
+import plistlib
 import sys
 import runpy
 import xml.etree.ElementTree as ET
@@ -12,6 +13,34 @@ PROJECT = ROOT / "VirtualMac.xcodeproj"
 HOST = "VirtualMac/vz/host"
 INSTALL = "VirtualMac/vz/install"
 APP = "VirtualMac"
+PATCHES = "VirtualMac/vz/patches"
+# Paths relative to VirtualMac.app. The last two executables come from the
+# external payload, not from Xcode targets. Dylibs run in their caller.
+PROCESS_ENTITLEMENTS = {
+    APP: HOST + "/VirtualMac-Standalone.entitlements",
+    "Install/install-launcher": INSTALL + "/restore-helper.entitlements",
+    "Install/install-usbmuxd": INSTALL + "/restore-helper.entitlements",
+    "Install/install-macos": INSTALL + "/install-macos.entitlements",
+    "payload/VirtualMachine.xpc/Contents/MacOS/com.apple.Virtualization.VirtualMachine":
+        PATCHES + "/vmm.ents.xml",
+    "payload/Installation.xpc/Contents/MacOS/com.apple.Virtualization.Installation":
+        PATCHES + "/installation.ents.xml",
+}
+
+
+def standalone_host_entitlements():
+    # Keep the requested nine-key input separate from the legacy profile.
+    # Carry over only the host's framework, graphics and jetsam declarations.
+    base = plistlib.loads((ROOT / "app.entitlements").read_bytes())
+    upstream = plistlib.loads((ROOT / HOST / "VirtualMac.entitlements").read_bytes())
+    for key in ("com.apple.security.virtualization", "com.apple.private.virtualization",
+                "com.apple.virtualization.avp.videotoolbox", "com.apple.private.memorystatus",
+                "com.apple.private.IOSurface.wiredSendRights",
+                "com.apple.security.exception.iokit-user-client-class"):
+        base[key] = upstream[key]
+    return plistlib.dumps(base, sort_keys=False).decode("utf-8")
+
+
 RESTORE = runpy.run_path(str(ROOT / "VirtualMac/scripts/restore-deps.py"))
 TARGETS = {
     APP: ("application", """
@@ -22,7 +51,7 @@ TARGETS = {
         VZProgressViewController.m VZSettingsViewController.m VZTrackpadScrollBridge.m
         VZVMLibraryViewController.m VZNativeTouchIdentity.m VZNativeTouchContacts.m
         VZNativeTouchInput.m VirtualMacApp.m
-    """, "AVFAudio CoreImage Foundation GameController Metal QuartzCore Security UIKit UniformTypeIdentifiers",
+    """, "AVFAudio CoreFoundation CoreImage Foundation GameController Metal QuartzCore Security UIKit UniformTypeIdentifiers",
           ["-Wl,-export_dynamic", "-Wl,-undefined,dynamic_lookup"]),
     "install-launcher": ("tool", "install_launcher.c restore_supervisor.c", "", []),
     "install-usbmuxd": ("tool", " ".join(RESTORE["SOURCES"]), "", []),
@@ -113,6 +142,8 @@ def build_project():
         file(header)
     file(HOST + "/VirtualMac-Info.plist")
     file(HOST + "/DiskArbitration-iOS.tbd")
+    for path in ("app.entitlements", HOST + "/VirtualMac.entitlements", *PROCESS_ENTITLEMENTS.values()):
+        file(path, "text.plist.entitlements")
     regions = sorted(f.stem for f in (ROOT / "VirtualMac/resources/Localizations").glob("*.lproj"))
     resources = [file(HOST + "/VirtualMacLaunchScreen.storyboard"),
                  file("VirtualMac/vendor/VirtualBuddy/ipsws_v2.json"),
@@ -131,6 +162,9 @@ def build_project():
         dynamic = kind == "library.dynamic"
         settings = dict(PRODUCT_NAME=name, ARCHS="arm64e" if dynamic else "arm64",
                         SKIP_INSTALL="NO" if name == APP else "YES", OTHER_LDFLAGS=flags)
+        if not dynamic:
+            executable = APP if name == APP else "Install/" + name
+            settings["CODE_SIGN_ENTITLEMENTS"] = PROCESS_ENTITLEMENTS[executable]
         if name == "install-usbmuxd":
             settings.update(USE_HEADERMAP="NO", GCC_PREPROCESSOR_DEFINITIONS=RESTORE["DEFINES"],
                             HEADER_SEARCH_PATHS=["$(SRCROOT)/" + path for path in RESTORE["INCLUDES"]])
@@ -204,6 +238,7 @@ def shared_scheme():
 
 
 def outputs():
+    yield ROOT / PROCESS_ENTITLEMENTS[APP], standalone_host_entitlements()
     yield PROJECT / "project.pbxproj", "// !$*UTF8*$!\n" + serialize(build_project()) + "\n"
     yield PROJECT / "xcshareddata/xcschemes/VirtualMac.xcscheme", shared_scheme()
 

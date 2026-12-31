@@ -1,4 +1,5 @@
 #import "VZVMLibraryViewController.h"
+#import "VZMemoryPolicy.h"
 #import "VZNativeTouchIdentity.h"
 #import "VZAppSettings.h"
 #import "VZSettingsViewController.h"
@@ -19,6 +20,7 @@
 #include <limits.h>
 #include <spawn.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/sysctl.h>
 #include <sys/wait.h>
 
@@ -33,7 +35,6 @@ NSString * const VZOpenGLAccelerationEnabledKey = @"OpenGLAccelerationEnabled";
 NSString * const VZGuestToolsRemovalPendingKey = @"GuestToolsRemovalPending";
 
 static NSString * const VZCPUCountKey = @"CPUCount";
-static NSString * const VZMemorySizeKey = @"MemorySize";
 static NSString * const VZStorageSizeKey = @"StorageSize";
 static NSString * const VZNetworkModeKey = @"NetworkMode";
 static NSString * const VZBridgeInterfaceKey = @"BridgeInterface";
@@ -142,23 +143,6 @@ NSString *VZRestoreImagesPath(void)
 NSString *VZInstallationsPath(void)
 {
     return [VZVMSupportPath() stringByAppendingPathComponent:@"Installations"];
-}
-
-static uint64_t VZDeviceMemoryLimit(void)
-{
-    uint64_t physical = NSProcessInfo.processInfo.physicalMemory;
-    // TrollStore's increased-memory entitlement exposes the full M1 16 GiB
-    // class device. Keep twelve GiB as the user-facing cap so graphics and
-    // iPadOS retain a stable working set while still allowing the requested
-    // 8--12 GiB configurations.
-    uint64_t hostLimit = MAX(GiB(2), (physical >> 30) << 30);
-    return MIN(GiB(12), hostLimit);
-}
-
-static uint64_t VZDefaultMemorySize(void)
-{
-    uint64_t physical = NSProcessInfo.processInfo.physicalMemory;
-    return physical >= GiB(12) ? GiB(8) : GiB(4);
 }
 
 static uint64_t VZDefaultStorageSize(void)
@@ -386,6 +370,7 @@ NSDictionary *VZVMOptionsForBundle(NSString *bundlePath)
         [bundlePath stringByAppendingPathComponent:VZVMConfigurationFileName]];
     if ([saved isKindOfClass:NSDictionary.class])
         [options addEntriesFromDictionary:saved];
+    VZNormalizeMemorySize(options);
     [options removeObjectForKey:@"EnhancedMetalOpenGLEnabled"];
     if (![saved[VZPointingDeviceKey] isKindOfClass:NSString.class])
         options[VZPointingDeviceKey] =
@@ -409,8 +394,10 @@ BOOL VZWriteVMOptions(NSDictionary *options, NSString *bundlePath,
 {
     NSString *path =
         [bundlePath stringByAppendingPathComponent:VZVMConfigurationFileName];
+    NSMutableDictionary *saved = [NSMutableDictionary dictionaryWithDictionary:options];
+    VZNormalizeMemorySize(saved);
     NSData *data = [NSPropertyListSerialization
-        dataWithPropertyList:options format:NSPropertyListXMLFormat_v1_0
+        dataWithPropertyList:saved format:NSPropertyListXMLFormat_v1_0
                      options:0 error:error];
     return data && [data writeToFile:path options:NSDataWritingAtomic error:error];
 }
@@ -648,6 +635,7 @@ void VZRemovePaths(NSArray<NSString *> *paths)
         self.bundlePath = bundlePath;
         self.vmName = bundlePath.lastPathComponent.stringByDeletingPathExtension;
         self.options = [NSMutableDictionary dictionaryWithDictionary:options];
+        VZNormalizeMemorySize(self.options);
         self.completion = completion;
         self.title = bundlePath ? VZL(@"Virtual Mac") : VZL(@"New Virtual Mac");
     }
@@ -1185,7 +1173,7 @@ void VZRemovePaths(NSArray<NSString *> *paths)
             VZL(@"You can assign between %llu and %llu processor cores to this Virtual Mac, with %lu processor cores as the recommendation.\n\nMaxing out processor core assignment does not guarantee improved performance in Virtual Mac, as iOS also needs processor power to coordinate underlying tasks.")),
             minimum, maximum, (unsigned long)recommendation];
     } else if ([key isEqualToString:VZMemorySizeKey]) {
-        uint64_t recommendation = MIN(VZDefaultMemorySize(), maximum) >> 30;
+        uint64_t recommendation = VZDefaultMemorySize() >> 30;
         range = [NSString stringWithFormat:VZDeviceString(
             VZL(@"You can assign between %llu and %llu GB of memory to this Virtual Mac, with %llu GB as the recommendation. The remaining memory is used for graphics processing and iPadOS.\n\nMaxing out memory assignment does not guarantee improved performance in Virtual Mac, and may degrade graphics performance and system stability."),
             VZL(@"You can assign between %llu and %llu GB of memory to this Virtual Mac, with %llu GB as the recommendation. The remaining memory is used for graphics processing and iOS.\n\nMaxing out memory assignment does not guarantee improved performance in Virtual Mac, and may degrade graphics performance and system stability.")),
@@ -1214,8 +1202,11 @@ void VZRemovePaths(NSArray<NSString *> *paths)
     [alert addAction:[UIAlertAction actionWithTitle:VZL(@"OK")
         style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         (void)action;
-        uint64_t entered = strtoull(
-            alert.textFields.firstObject.text.UTF8String, NULL, 10);
+        const char *input = alert.textFields.firstObject.text.UTF8String;
+        if (!input || ([key isEqualToString:VZMemorySizeKey] &&
+                       (!*input || input[strspn(input, "0123456789")])))
+            return;
+        uint64_t entered = strtoull(input, NULL, 10);
         uint64_t value = entered;
         if (bytes) {
             uint64_t maximumGiB = (uint64_t)LLONG_MAX >> 30;
@@ -1327,7 +1318,7 @@ void VZRemovePaths(NSArray<NSString *> *paths)
                               min:2 max:maxCPU bytes:NO];
         } else if (resourceIndex == 1) {
             [self editNumberForKey:VZMemorySizeKey title:VZL(@"Memory")
-                              min:GiB(2) max:VZDeviceMemoryLimit() bytes:YES];
+                              min:VZ_MINIMUM_MEMORY_BYTES max:VZDeviceMemoryLimit() bytes:YES];
         } else if (resourceIndex == 2) {
             [self editNumberForKey:VZStorageSizeKey title:VZL(@"Storage")
                               min:GiB(32) max:0 bytes:YES];

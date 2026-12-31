@@ -27,6 +27,7 @@ SOURCE_VZ="$VZ_BUILD_ROOT/inputs/macos/22D68__MacOS/System/Library/Frameworks/Vi
 SOURCE_VMM="$SOURCE_VZ/XPCServices/com.apple.Virtualization.VirtualMachine.xpc"
 IOS_FRAMEWORKS="$VZ_BUILD_ROOT/frameworks/bundles/ios"
 ENTS="$VZ_REPO_ROOT/vz/host/VirtualMac.entitlements"
+BOOT_ENTS="$VZ_REPO_ROOT/vz/host/VirtualMac-Standalone.entitlements"
 VMM_ENTS="$VZ_REPO_ROOT/vz/patches/vmm.ents.xml"
 VMM_OPTIONAL_DEVICES_PATCH="$VZ_REPO_ROOT/vz/patches/patch_vmm_optional_devices.py"
 VMM_PCI_ADDRESS_PATCH="$VZ_REPO_ROOT/vz/patches/patch_vmm_pci_address.py"
@@ -57,6 +58,7 @@ need_command xcrun
 need_file "$SOURCE_VMM/Contents/MacOS/com.apple.Virtualization.VirtualMachine"
 need_file "$SOURCE_VZ/Resources/AVPBooter.vmapple2.bin"
 need_file "$ENTS"
+need_file "$BOOT_ENTS"
 need_file "$VMM_ENTS"
 need_file "$VMM_OPTIONAL_DEVICES_PATCH"
 need_file "$VMM_PCI_ADDRESS_PATCH"
@@ -249,7 +251,7 @@ xcrun --sdk iphoneos metallib \
 
 xcrun --sdk iphoneos clang \
     -arch arm64 -miphoneos-version-min="$VZ_IPADOS_MIN_VERSION" -isysroot "$SDK" -fblocks \
-    -framework Foundation \
+    -framework CoreFoundation -framework Foundation \
     "$VZ_REPO_ROOT/vz/host/vzboot.m" \
     "$VZ_REPO_ROOT/vz/host/VZRuntimePaths.m" \
     -o "$BIN/vzboot"
@@ -382,7 +384,7 @@ install_name_tool \
 "$VZ_BUILD_ROOT/toolchain/venv/bin/python3" \
     "$VMM_PCI_ADDRESS_PATCH" "$VMM_BIN"
 
-ldid -S"$ENTS" "$BIN/vzboot"
+ldid -S"$BOOT_ENTS" "$BIN/vzboot"
 ldid -S"$ENTS" "$BIN/objc-methods"
 ldid -S"$ENTS" "$BIN/VZHostCompat.dylib"
 for dylib in \
@@ -587,7 +589,7 @@ for framework in \
 done
 
 "$VZ_BUILD_ROOT/toolchain/venv/bin/python3" "$ENTITLEMENT_AUDIT" \
-    "$ENTS" "$BIN/vzboot" \
+    "$BOOT_ENTS" "$BIN/vzboot" \
     "$ENTS" "$BIN/objc-methods" \
     "$ENTS" "$BIN/VZHostCompat.dylib" \
     "$VMM_ENTS" "$VMM_BIN" \

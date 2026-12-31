@@ -11,6 +11,7 @@
 #include <unistd.h>
 #import "../host/NSViewShim.h"
 #include "../host/VZRuntimeEnvironment.h"
+#import "../host/VZMemoryPolicy.h"
 
 static id gVirtualMachine;
 static id gInstaller;
@@ -150,6 +151,12 @@ static BOOL PrepareBundleForMobile(NSError **error)
 
 static id CreateConfiguration(id requirements, NSError **error)
 {
+    const uint64_t memorySize = VZ_RESTORE_MEMORY_BYTES;
+    if (!VZCanFitMemorySize(memorySize)) {
+        if (error)
+            *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:ENOMEM userInfo:nil];
+        return nil;
+    }
     NSString *auxiliaryPath =
         [gStagingBundlePath stringByAppendingPathComponent:@"AuxiliaryStorage"];
     NSString *diskPath =
@@ -177,8 +184,6 @@ static id CreateConfiguration(id requirements, NSError **error)
     uint64_t cpuCount = EnvironmentUInt64(
         "VZ_INSTALL_CPU_COUNT", 4, 2,
         MAX((NSUInteger)2, NSProcessInfo.processInfo.activeProcessorCount));
-    uint64_t memorySize = EnvironmentUInt64(
-        "VZ_INSTALL_MEMORY_SIZE", 4ULL << 30, 2ULL << 30, 8ULL << 30);
     uint64_t storageSize = EnvironmentUInt64(
         "VZ_INSTALL_STORAGE_SIZE", 64ULL << 30, 32ULL << 30,
         (uint64_t)LLONG_MAX);

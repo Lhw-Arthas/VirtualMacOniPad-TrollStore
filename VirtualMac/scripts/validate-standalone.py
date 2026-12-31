@@ -201,6 +201,9 @@ def main():
                 require("VZRuntimePaths.m" in command, f"{name} missing VZRuntimePaths.m")
     audit = runpy.run_path(str(BASE / "scripts/validate-restore.py"))
     audit["check_restore"](restore, sources, copied)
+    runtime = runpy.run_path(str(BASE / "scripts/validate-runtime.py"))
+    runtime["check_profiles"](generator, objects, project, targets, copied)
+    runtime["check_memory"]()
     print(f"standalone static audit passed: {len(objects)} objects, {len(targets)} targets, "
           f"{len(seen)} source/header paths, {len(copied)} copy destinations")
 

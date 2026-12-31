@@ -1,6 +1,7 @@
 // Bundled supervisor. stdin is the read end of a pipe owned by the UIKit
 // process. EOF requests cancellation, including when the app is terminated.
 #include "../host/VZRuntimeEnvironment.h"
+#include "../host/VZMemoryPolicy.h"
 #include "restore_supervisor.h"
 #include <dirent.h>
 #include <fcntl.h>
@@ -120,7 +121,8 @@ int main(int argc, char **argv)
         !leaf(destination) || !suffix(destination, ".bundle") ||
         !separator || strcmp(separator, "/Staging.bundle.installing") ||
         separator - stage > NAME_MAX ||
-        !decimal(argv[5]) || !decimal(argv[6]) || !decimal(argv[7]))
+        !decimal(argv[5]) || !decimal(argv[6]) || !decimal(argv[7]) ||
+        strtoull(argv[6], NULL, 10) != VZ_RESTORE_MEMORY_BYTES)
         return 2;
     char attempt[NAME_MAX+1];
     memcpy(attempt, stage, separator - stage);
@@ -156,7 +158,6 @@ int main(int argc, char **argv)
     if (VZChildPath(stderrPath, sizeof(stderrPath), "VZ_LOG_ROOT", "restore-vmm.stderr.log") ||
         VZChildPath(tool, sizeof(tool), "VZ_RUNTIME_ROOT", VZ_INSTALL_TOOL_RELATIVE) ||
         setenv("VZ_INSTALL_CPU_COUNT", argv[5], 1) ||
-        setenv("VZ_INSTALL_MEMORY_SIZE", argv[6], 1) ||
         setenv("VZ_INSTALL_STORAGE_SIZE", argv[7], 1) ||
         setenv("VZ_VMM_STDERR_LOG", stderrPath, 1) ||
         setenv("VZ_DEBUG_LOGGING", "1", 1) ||

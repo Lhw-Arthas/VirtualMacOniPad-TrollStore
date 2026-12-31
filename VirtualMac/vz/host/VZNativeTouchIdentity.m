@@ -1,4 +1,5 @@
 #import "VZNativeTouchIdentity.h"
+#import "VZMemoryPolicy.h"
 #import <CommonCrypto/CommonDigest.h>
 NSString * const VZNativeTouchEnabledKey=@"NativeTouchEnabled";
 NSString * const VZNativeTouchDisplayUUIDKey=@"NativeTouchDisplayUUID";
@@ -16,6 +17,7 @@ NSString *VZNativeTouchUUIDForConfiguration(NSString*path,NSError**error) {
  }
  NSMutableDictionary*updated=[[saved mutableCopy]autorelease];NSString*uuid=NSUUID.UUID.UUIDString;
  updated[VZNativeTouchDisplayUUIDKey]=uuid;
+ VZNormalizeMemorySize(updated);
  NSData*data=[NSPropertyListSerialization dataWithPropertyList:updated format:NSPropertyListXMLFormat_v1_0 options:0 error:error];
  if(!data||![data writeToFile:path options:NSDataWritingAtomic error:error])return nil;
  return uuid;
