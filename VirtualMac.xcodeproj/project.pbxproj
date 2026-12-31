@@ -1,0 +1,2750 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+
+	};
+	objectVersion = 56;
+	objects = {
+		C929344241B1BFB110F681E0 = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				SDKROOT = "iphoneos";
+				SUPPORTED_PLATFORMS = "iphoneos";
+				TARGETED_DEVICE_FAMILY = "2";
+				IPHONEOS_DEPLOYMENT_TARGET = "16.2";
+				ONLY_ACTIVE_ARCH = "NO";
+				CODE_SIGNING_ALLOWED = "NO";
+				CODE_SIGNING_REQUIRED = "NO";
+				ENABLE_BITCODE = "NO";
+				CLANG_ENABLE_OBJC_ARC = "NO";
+				GCC_C_LANGUAGE_STANDARD = "gnu11";
+				OTHER_CFLAGS = ("-fblocks");
+				ENABLE_USER_SCRIPT_SANDBOXING = "YES";
+				SUPPORTS_MACCATALYST = "NO";
+			};
+			name = "Debug";
+		};
+		F5EA4D0FE4187E493D91C505 = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				SDKROOT = "iphoneos";
+				SUPPORTED_PLATFORMS = "iphoneos";
+				TARGETED_DEVICE_FAMILY = "2";
+				IPHONEOS_DEPLOYMENT_TARGET = "16.2";
+				ONLY_ACTIVE_ARCH = "NO";
+				CODE_SIGNING_ALLOWED = "NO";
+				CODE_SIGNING_REQUIRED = "NO";
+				ENABLE_BITCODE = "NO";
+				CLANG_ENABLE_OBJC_ARC = "NO";
+				GCC_C_LANGUAGE_STANDARD = "gnu11";
+				OTHER_CFLAGS = ("-fblocks");
+				ENABLE_USER_SCRIPT_SANDBOXING = "YES";
+				SUPPORTS_MACCATALYST = "NO";
+			};
+			name = "Release";
+		};
+		C379475AD854BAD1A9820E4D = {
+			isa = "XCConfigurationList";
+			buildConfigurations = ("C929344241B1BFB110F681E0", "F5EA4D0FE4187E493D91C505");
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		000465817B5325A135DF3634 = {
+			isa = "PBXFileReference";
+			explicitFileType = "wrapper.application";
+			path = "VirtualMac.app";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+			includeInIndex = 0;
+		};
+		5AFAA21E85B55847D941BC32 = {
+			isa = "PBXFileReference";
+			explicitFileType = "compiled.mach-o.executable";
+			path = "install-launcher";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+			includeInIndex = 0;
+		};
+		ED760F43A30DE51275779B94 = {
+			isa = "PBXFileReference";
+			explicitFileType = "compiled.mach-o.executable";
+			path = "install-usbmuxd";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+			includeInIndex = 0;
+		};
+		ADEAF84AACD93B077A4D0083 = {
+			isa = "PBXFileReference";
+			explicitFileType = "compiled.mach-o.executable";
+			path = "install-macos";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+			includeInIndex = 0;
+		};
+		954AAE37094EF1A33C14F3C4 = {
+			isa = "PBXFileReference";
+			explicitFileType = "compiled.mach-o.dylib";
+			path = "VZHostCompat.dylib";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+			includeInIndex = 0;
+		};
+		0DD9460A10BFDF1D41B006F0 = {
+			isa = "PBXFileReference";
+			explicitFileType = "compiled.mach-o.dylib";
+			path = "InstallationCompat.dylib";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+			includeInIndex = 0;
+		};
+		03699B7233C5AF7B09011E1E = {
+			isa = "PBXFileReference";
+			explicitFileType = "compiled.mach-o.dylib";
+			path = "LaunchServicesCompat.dylib";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+			includeInIndex = 0;
+		};
+		3783982AEA6441A16DA89DA3 = {
+			isa = "PBXFileReference";
+			explicitFileType = "compiled.mach-o.dylib";
+			path = "MetalCompat.dylib";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+			includeInIndex = 0;
+		};
+		420D2256E3924791E6568EB7 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/NSViewShim.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		23B9B5C777FB9BB2DCD95A15 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZAppSettings.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		F31FA82DC97F8B0D6FBB24F3 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZDiagnostics.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		F7BCF0D2267EF57FEC2F4689 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZFailureDetailsViewController.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		4329416C865EBAF67F8D55D9 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZGamepadBridge.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		60BFAAA1B4C3070221642832 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZGamepadSettingsViewController.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		E50023754BA005E6309258A8 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZGuestRuntimePolicy.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		2B62A857F8F92E977E26EE22 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZGuestTools.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		46E2C3CDB23BAE20DC9DB3C8 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZLocalPolicy.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		AB0D0B7F68916294727FA977 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZLocalization.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		0C3C99A3C210DF073D169E67 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZNativeTouchContacts.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		C9AB6B3CEB7B02E960CDFE3E = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZNativeTouchCore.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		EEF3FE03ACE981C5C57E9EA8 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZNativeTouchIdentity.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		DE166939CA4B66CD79A93A02 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZNativeTouchImages.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		359A1E37F527AF41FD375A2A = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZNativeTouchInput.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		02367DC4C6A1067B4ACC83B6 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZNewVMViewController.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		01160D082714CFF0305E94F6 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZPersonaSpawn.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		E0760079D443980F9D302C07 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZProgressViewController.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		EC18BCA0D62C0277CE063E0D = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZRestoreCatalog.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		711A2E87744F3B3F1BF44915 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZRuntimeEnvironment.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		D3C75CBB28E39BC35DA8AFCA = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZRuntimePaths.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		A6865D07123BBF977214A947 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZSettingsViewController.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		457D95846990739DBA16E250 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZSupport.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		CC9D03312C1B367C2A25224E = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZTrackpadScrollBridge.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		2DA222D44A19367FF4BB6AB6 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZVMLibraryViewController.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		1E46DE0062FE33FC49E26AEC = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/native_bc_texture_support.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		B471E44C8E4BA499837E80F8 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/usb_restore_bridge.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		976B5D2240357CAB79A31886 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/install/restore_supervisor.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		0F3AA679597615BDE4FBD9E5 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/install/mux/config.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		EAF33F2CD2EA794231C9D1C1 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/install/mux/pairing.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		4A64D6E0CD4733222C4D8BF4 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/install/mux/transport.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		04D38A169F163E3D2908F255 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libimobiledevice-glue/include/libimobiledevice-glue/collection.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		96CC14D073F6E772C743855D = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libimobiledevice-glue/include/libimobiledevice-glue/glue.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		9B09714D407F936B5A5AE9A1 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libimobiledevice-glue/include/libimobiledevice-glue/thread.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		3AFEC8E0978A8776DC213ADF = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libimobiledevice-glue/src/common.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		DE078E32D46674BC3CC80FD4 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/include/plist/plist.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		D900791C3E6C1C19D025401A = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/libcnary/include/node.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		51FB6C33AA1DA69F8F717E6E = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/libcnary/include/node_list.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		864EA71ED712CEE84F3602BE = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/libcnary/include/object.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		F887A3B0B08CF676B3821155 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/base64.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		3BA377F3455FC690A73C480F = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/bytearray.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		1844C9DB2FCE6BB5CD85461D = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/common.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		6A546AED6AE700FA998D6157 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/hashtable.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		B6CEE5EE9680645D1FEA45AB = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/jsmn.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		2CFA583E63201DF98173B1C5 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/plist.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		56372A56330FEB8E44343443 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/ptrarray.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		8A6740151D03916641289F48 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/strbuf.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		8B9A1AFA0374EE446527F21C = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/time64.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		F8694BCAFEAF4FB621B6AB58 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/time64_limits.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		49449671E2841F55E886D322 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/usbmuxd/src/client.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		F4640E69ADEBBD13338099E8 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/usbmuxd/src/conf.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		90B7556F507FB86314E12DA6 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/usbmuxd/src/device.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		52FAE033982E19FE00BEC718 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/usbmuxd/src/log.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		00265F1AE51FE87B4153DD39 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/usbmuxd/src/preflight.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		35D65DC693DFEAA2467B9C59 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/usbmuxd/src/usb.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		2DBCA20EDF42FE4C29E490A4 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/usbmuxd/src/usbmuxd-proto.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		90AA714D8EE47C86B6C85779 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/usbmuxd/src/utils.h";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.h";
+		};
+		E7170FD162B26C5F5420C48A = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VirtualMac-Info.plist";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "text.plist.xml";
+		};
+		2CA59CD855EA83CF98437176 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/DiskArbitration-iOS.tbd";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.text-based-dylib-definition";
+		};
+		DA4A9FC1A8E21CB2E83E9C13 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VirtualMacLaunchScreen.storyboard";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "file.storyboard";
+		};
+		DD7D86DBF019F770C8F91AF9 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/VirtualBuddy/ipsws_v2.json";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "text.json";
+		};
+		B01AB95380800EDBE3F66F74 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/VirtualMacTemplate.png";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.png";
+		};
+		045CDBA493B53A6FD79C8FB6 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/cs.lproj/Localizable.strings";
+			name = "cs";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		CF1559A4B4FF8BD2A61B134D = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/da.lproj/Localizable.strings";
+			name = "da";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		59E02047FE3830EE85613481 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/de.lproj/Localizable.strings";
+			name = "de";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		1EF8A29CB07DD1B4CE21F1E1 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/el.lproj/Localizable.strings";
+			name = "el";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		6A86DF6D475D0EE53C591373 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/en.lproj/Localizable.strings";
+			name = "en";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		D3902AE1213995F1B5933782 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/es.lproj/Localizable.strings";
+			name = "es";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		75AAE8D81B246D18EB2DDDD5 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/es_419.lproj/Localizable.strings";
+			name = "es_419";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		D858B979A8680B71875AA299 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/es_US.lproj/Localizable.strings";
+			name = "es_US";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		C672D0C857058C15A31E9B24 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/fi.lproj/Localizable.strings";
+			name = "fi";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		FE8012C0FB378C8B2C9E6E7D = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/fr.lproj/Localizable.strings";
+			name = "fr";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		C243F19A8BBB43A5D25C8AC6 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/fr_CA.lproj/Localizable.strings";
+			name = "fr_CA";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		57E73E643A53E2D8512D0D36 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/he.lproj/Localizable.strings";
+			name = "he";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		34EA5AE61EF2895B947B821C = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/hi.lproj/Localizable.strings";
+			name = "hi";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		F0D70FE846AE69D659F6FAD6 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/hr.lproj/Localizable.strings";
+			name = "hr";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		A67B7AC7A630B1B5AC195C9E = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/hu.lproj/Localizable.strings";
+			name = "hu";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		7B7D6C1912DD623100922D5A = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/id.lproj/Localizable.strings";
+			name = "id";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		1B5302CAA7699407B9843D77 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/it.lproj/Localizable.strings";
+			name = "it";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		F298139C26214C779A1CEF34 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/ja.lproj/Localizable.strings";
+			name = "ja";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		71C61A5EC80659449978489E = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/ko.lproj/Localizable.strings";
+			name = "ko";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		B241F57AB59190275780F762 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/ms.lproj/Localizable.strings";
+			name = "ms";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		44709FFB04C73E0B462873EF = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/nl.lproj/Localizable.strings";
+			name = "nl";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		DE9EAD5C84821E864D0F79E9 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/no.lproj/Localizable.strings";
+			name = "no";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		D5E240B9F8CC40661CE3366A = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/pl.lproj/Localizable.strings";
+			name = "pl";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		1913699FFF2B79D3A2707803 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/pt.lproj/Localizable.strings";
+			name = "pt";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		013EC502550E9B4EC967B899 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/pt_PT.lproj/Localizable.strings";
+			name = "pt_PT";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		53F9307DC3BD9354FF7D577A = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/ro.lproj/Localizable.strings";
+			name = "ro";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		0290DEB64435891D61543F2A = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/ru.lproj/Localizable.strings";
+			name = "ru";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		4C204798C4F7A692CD1BCE20 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/sk.lproj/Localizable.strings";
+			name = "sk";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		9003A2F01FF57BC00A51A0E4 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/sl.lproj/Localizable.strings";
+			name = "sl";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		01C681B891C91474DDAFC985 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/sv.lproj/Localizable.strings";
+			name = "sv";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		380199E30968995D74A4B9CC = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/th.lproj/Localizable.strings";
+			name = "th";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		4D46B672CA5452318B779187 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/tr.lproj/Localizable.strings";
+			name = "tr";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		7D2EC70EA835D6CA93BF374A = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/uk.lproj/Localizable.strings";
+			name = "uk";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		F278190583F44DFD6E7ED637 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/vi.lproj/Localizable.strings";
+			name = "vi";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		C89E3FA73BBB65C3891B0591 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/zh_CN.lproj/Localizable.strings";
+			name = "zh_CN";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		7D997A378D31D60D4B5D97F7 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/zh_HK.lproj/Localizable.strings";
+			name = "zh_HK";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		0D259BD052BBC77F06DD5192 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/zh_TW.lproj/Localizable.strings";
+			name = "zh_TW";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		F7FACD1DD86061C01DDF84C7 = {
+			isa = "PBXVariantGroup";
+			name = "Localizable.strings";
+			children = ("045CDBA493B53A6FD79C8FB6", "CF1559A4B4FF8BD2A61B134D", "59E02047FE3830EE85613481", "1EF8A29CB07DD1B4CE21F1E1", "6A86DF6D475D0EE53C591373", "D3902AE1213995F1B5933782", "75AAE8D81B246D18EB2DDDD5", "D858B979A8680B71875AA299", "C672D0C857058C15A31E9B24", "FE8012C0FB378C8B2C9E6E7D", "C243F19A8BBB43A5D25C8AC6", "57E73E643A53E2D8512D0D36", "34EA5AE61EF2895B947B821C", "F0D70FE846AE69D659F6FAD6", "A67B7AC7A630B1B5AC195C9E", "7B7D6C1912DD623100922D5A", "1B5302CAA7699407B9843D77", "F298139C26214C779A1CEF34", "71C61A5EC80659449978489E", "B241F57AB59190275780F762", "44709FFB04C73E0B462873EF", "DE9EAD5C84821E864D0F79E9", "D5E240B9F8CC40661CE3366A", "1913699FFF2B79D3A2707803", "013EC502550E9B4EC967B899", "53F9307DC3BD9354FF7D577A", "0290DEB64435891D61543F2A", "4C204798C4F7A692CD1BCE20", "9003A2F01FF57BC00A51A0E4", "01C681B891C91474DDAFC985", "380199E30968995D74A4B9CC", "4D46B672CA5452318B779187", "7D2EC70EA835D6CA93BF374A", "F278190583F44DFD6E7ED637", "C89E3FA73BBB65C3891B0591", "7D997A378D31D60D4B5D97F7", "0D259BD052BBC77F06DD5192");
+			sourceTree = "<group>";
+		};
+		BC421C6F84E9EE79BEBAFCEA = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/cs.lproj/InfoPlist.strings";
+			name = "cs";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		84F23C47807518E9227B53EE = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/da.lproj/InfoPlist.strings";
+			name = "da";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		D6FA406D94827D61621834A8 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/de.lproj/InfoPlist.strings";
+			name = "de";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		F8F32F321E1D059E2C8A940B = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/el.lproj/InfoPlist.strings";
+			name = "el";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		E244152A4B8EC4D29CA7F230 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/en.lproj/InfoPlist.strings";
+			name = "en";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		38FFAB7602E67F91DEFC4527 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/es.lproj/InfoPlist.strings";
+			name = "es";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		E82DC83442E36C6A675F3CE1 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/es_419.lproj/InfoPlist.strings";
+			name = "es_419";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		22D3A4C7103ED9EC6DDD35EB = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/es_US.lproj/InfoPlist.strings";
+			name = "es_US";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		EEC4F7D016F4811C18D08740 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/fi.lproj/InfoPlist.strings";
+			name = "fi";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		40847522C426060BDD3817CF = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/fr.lproj/InfoPlist.strings";
+			name = "fr";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		C30339B1A3F75D953F369A6D = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/fr_CA.lproj/InfoPlist.strings";
+			name = "fr_CA";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		815081FAC0994F9C9A8D8213 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/he.lproj/InfoPlist.strings";
+			name = "he";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		F4875BB7735E7A3BD7055A75 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/hi.lproj/InfoPlist.strings";
+			name = "hi";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		49FF5DABAB7AD2F951C2F604 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/hr.lproj/InfoPlist.strings";
+			name = "hr";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		16BAFAC8E69AFCC8FD2A99CA = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/hu.lproj/InfoPlist.strings";
+			name = "hu";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		88F8AE1E8130C66F475B40EF = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/id.lproj/InfoPlist.strings";
+			name = "id";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		F2623500725388AE4F5AB4D4 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/it.lproj/InfoPlist.strings";
+			name = "it";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		B9A7B83270434BC69AF3E8F0 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/ja.lproj/InfoPlist.strings";
+			name = "ja";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		52139702C0C069D3C626AF57 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/ko.lproj/InfoPlist.strings";
+			name = "ko";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		50DE2941F8DA49C3B72277FD = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/ms.lproj/InfoPlist.strings";
+			name = "ms";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		A0C01AE1F513CE019DBA625E = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/nl.lproj/InfoPlist.strings";
+			name = "nl";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		B32CD059BE30E02B18B3B920 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/no.lproj/InfoPlist.strings";
+			name = "no";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		48AB6C973CCC1842CDB1CFD2 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/pl.lproj/InfoPlist.strings";
+			name = "pl";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		3959BDED7A69524175FEA134 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/pt.lproj/InfoPlist.strings";
+			name = "pt";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		5C09D0695EDB597B2E7B89A4 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/pt_PT.lproj/InfoPlist.strings";
+			name = "pt_PT";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		39157A577BD6C48BA0AA7DCC = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/ro.lproj/InfoPlist.strings";
+			name = "ro";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		477E02044B0933E847298B95 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/ru.lproj/InfoPlist.strings";
+			name = "ru";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		607328D380694FB9E52DE8AE = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/sk.lproj/InfoPlist.strings";
+			name = "sk";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		1F11425E98A84F2F2F574040 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/sl.lproj/InfoPlist.strings";
+			name = "sl";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		7A36FC0DDF7E55DD379FBD8C = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/sv.lproj/InfoPlist.strings";
+			name = "sv";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		9593BF53369CDFA13095F059 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/th.lproj/InfoPlist.strings";
+			name = "th";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		E4EB8B1FEEE6CE79D6DD0C64 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/tr.lproj/InfoPlist.strings";
+			name = "tr";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		0475841AE04900F6B26DDD03 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/uk.lproj/InfoPlist.strings";
+			name = "uk";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		7D0B459FF038D95D62D6EC1F = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/vi.lproj/InfoPlist.strings";
+			name = "vi";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		1D1EC09EAE5F63CCE8B4EB67 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/zh_CN.lproj/InfoPlist.strings";
+			name = "zh_CN";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		867AC256A0512EC36CEFFCE9 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/zh_HK.lproj/InfoPlist.strings";
+			name = "zh_HK";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		8325C5A7ECDF6B87ADF91E9E = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/resources/Localizations/zh_TW.lproj/InfoPlist.strings";
+			name = "zh_TW";
+			lastKnownFileType = "text.plist.strings";
+			sourceTree = "SOURCE_ROOT";
+		};
+		139A8C8A6E563917670F120D = {
+			isa = "PBXVariantGroup";
+			name = "InfoPlist.strings";
+			children = ("BC421C6F84E9EE79BEBAFCEA", "84F23C47807518E9227B53EE", "D6FA406D94827D61621834A8", "F8F32F321E1D059E2C8A940B", "E244152A4B8EC4D29CA7F230", "38FFAB7602E67F91DEFC4527", "E82DC83442E36C6A675F3CE1", "22D3A4C7103ED9EC6DDD35EB", "EEC4F7D016F4811C18D08740", "40847522C426060BDD3817CF", "C30339B1A3F75D953F369A6D", "815081FAC0994F9C9A8D8213", "F4875BB7735E7A3BD7055A75", "49FF5DABAB7AD2F951C2F604", "16BAFAC8E69AFCC8FD2A99CA", "88F8AE1E8130C66F475B40EF", "F2623500725388AE4F5AB4D4", "B9A7B83270434BC69AF3E8F0", "52139702C0C069D3C626AF57", "50DE2941F8DA49C3B72277FD", "A0C01AE1F513CE019DBA625E", "B32CD059BE30E02B18B3B920", "48AB6C973CCC1842CDB1CFD2", "3959BDED7A69524175FEA134", "5C09D0695EDB597B2E7B89A4", "39157A577BD6C48BA0AA7DCC", "477E02044B0933E847298B95", "607328D380694FB9E52DE8AE", "1F11425E98A84F2F2F574040", "7A36FC0DDF7E55DD379FBD8C", "9593BF53369CDFA13095F059", "E4EB8B1FEEE6CE79D6DD0C64", "0475841AE04900F6B26DDD03", "7D0B459FF038D95D62D6EC1F", "1D1EC09EAE5F63CCE8B4EB67", "867AC256A0512EC36CEFFCE9", "8325C5A7ECDF6B87ADF91E9E");
+			sourceTree = "<group>";
+		};
+		32A9354F1EC2042CC689ADAF = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/install/install_launcher.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		9DAEE59A213C4CAB95676012 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/install/restore_supervisor.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		D9FF23E9196EAE0990882DA7 = {
+			isa = "PBXBuildFile";
+			fileRef = "32A9354F1EC2042CC689ADAF";
+		};
+		A80A231315AC7EBE80C01193 = {
+			isa = "PBXBuildFile";
+			fileRef = "9DAEE59A213C4CAB95676012";
+		};
+		4B0D82CDC7EA3A331D763CD9 = {
+			isa = "PBXSourcesBuildPhase";
+			files = ("D9FF23E9196EAE0990882DA7", "A80A231315AC7EBE80C01193");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7916D2F4B32F0417EE7BD131 = {
+			isa = "PBXFrameworksBuildPhase";
+			files = ();
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E7F509976A056FAD09876DEC = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "install-launcher";
+				ARCHS = "arm64";
+				SKIP_INSTALL = "YES";
+				OTHER_LDFLAGS = ();
+			};
+			name = "Debug";
+		};
+		5BFCA8336241A3BC598FECE8 = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "install-launcher";
+				ARCHS = "arm64";
+				SKIP_INSTALL = "YES";
+				OTHER_LDFLAGS = ();
+			};
+			name = "Release";
+		};
+		B918DF2FB3546C8E73C00E10 = {
+			isa = "XCConfigurationList";
+			buildConfigurations = ("E7F509976A056FAD09876DEC", "5BFCA8336241A3BC598FECE8");
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		8A8CB9114787CFEA031239F7 = {
+			isa = "PBXNativeTarget";
+			name = "install-launcher";
+			productName = "install-launcher";
+			productType = "com.apple.product-type.tool";
+			productReference = "5AFAA21E85B55847D941BC32";
+			buildConfigurationList = "B918DF2FB3546C8E73C00E10";
+			buildPhases = ("4B0D82CDC7EA3A331D763CD9", "7916D2F4B32F0417EE7BD131");
+			buildRules = ();
+			dependencies = ();
+		};
+		DC8ED1484AD4F8886FD99768 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/install/mux/main.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		19C62DFC9C6A3DECCBF3F079 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/install/mux/pairing.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		FE59AC39752A0DA8DF1245DE = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/install/mux/transport.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		7F6707CD7466194BCA467563 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libimobiledevice-glue/src/collection.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		140FBDC21E3F466B0B025249 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libimobiledevice-glue/src/thread.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		62842AC58513D024CBED91D7 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/libcnary/node.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		6469D93F3C673F895C15936E = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/libcnary/node_list.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		888F33C61C7000F5323D3801 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/base64.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		585EDC220340EDC635F925EE = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/bplist.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		C5B06B13981ADBF497433255 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/bytearray.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		220C429726B16E9EADDD8ED9 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/common.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		192F7DD6BEEFA484ADECCA59 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/hashtable.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		A2ACF9C3AFB2074F5F48B939 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/jplist.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		E1A796C665CB873D2AEBEF6E = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/jsmn.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		A2CC732242C551B6E91B5AF8 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/oplist.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		4127091937C04872C44EA7BC = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/out-default.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		61C4FB72457EAE27BB8B2D8B = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/out-limd.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		0CAE0DB61AFB725F04DBB735 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/out-plutil.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		31E3470090A9050FCDEB5DA8 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/plist.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		4E29D84F3A08207094EFE465 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/ptrarray.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		1D56CA96E7038E1F3E17F269 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/time64.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		61A32AA580E9AC19C8F7D3F4 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/src/xplist.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		F92E757E7E4B25F461B77E11 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/usbmuxd/src/client.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		5075D2F7EC98C8591F709D63 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/usbmuxd/src/device.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		DC272A831C23FCDCCCF98E36 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/usbmuxd/src/log.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		16B5A9B6404EC77B7D40F56C = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/usbmuxd/src/utils.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		9670547D34297BB62C03A6AA = {
+			isa = "PBXBuildFile";
+			fileRef = "DC8ED1484AD4F8886FD99768";
+		};
+		CD54370983156D8E5E9DA9D3 = {
+			isa = "PBXBuildFile";
+			fileRef = "19C62DFC9C6A3DECCBF3F079";
+		};
+		35E3B1BEA98CAF4E2BB6C91F = {
+			isa = "PBXBuildFile";
+			fileRef = "FE59AC39752A0DA8DF1245DE";
+		};
+		7423DD12E8DD5A2E448FB80C = {
+			isa = "PBXBuildFile";
+			fileRef = "7F6707CD7466194BCA467563";
+		};
+		3E36DF9965F18EA8F21B8706 = {
+			isa = "PBXBuildFile";
+			fileRef = "140FBDC21E3F466B0B025249";
+		};
+		291F0857EF24E516E989457E = {
+			isa = "PBXBuildFile";
+			fileRef = "62842AC58513D024CBED91D7";
+		};
+		F793E0E7EB8180EAAC560066 = {
+			isa = "PBXBuildFile";
+			fileRef = "6469D93F3C673F895C15936E";
+		};
+		D7E3F530C6F48BD0EBE2F380 = {
+			isa = "PBXBuildFile";
+			fileRef = "888F33C61C7000F5323D3801";
+		};
+		C6C40693B2589BB446FBCBB6 = {
+			isa = "PBXBuildFile";
+			fileRef = "585EDC220340EDC635F925EE";
+		};
+		4940226BF2F4781D50C68EE6 = {
+			isa = "PBXBuildFile";
+			fileRef = "C5B06B13981ADBF497433255";
+		};
+		000EF08864A8CA5551D7A031 = {
+			isa = "PBXBuildFile";
+			fileRef = "220C429726B16E9EADDD8ED9";
+		};
+		D62A128C2F0D900E8F94C6D8 = {
+			isa = "PBXBuildFile";
+			fileRef = "192F7DD6BEEFA484ADECCA59";
+		};
+		657979DC3FF82AE7FEBD69EF = {
+			isa = "PBXBuildFile";
+			fileRef = "A2ACF9C3AFB2074F5F48B939";
+		};
+		C2F5DA03CE4AEA74B26EC358 = {
+			isa = "PBXBuildFile";
+			fileRef = "E1A796C665CB873D2AEBEF6E";
+		};
+		360FB41A1E398E72EED88836 = {
+			isa = "PBXBuildFile";
+			fileRef = "A2CC732242C551B6E91B5AF8";
+		};
+		E41827D24645CCA9228D083D = {
+			isa = "PBXBuildFile";
+			fileRef = "4127091937C04872C44EA7BC";
+		};
+		90265CBE01CC81E03B27795E = {
+			isa = "PBXBuildFile";
+			fileRef = "61C4FB72457EAE27BB8B2D8B";
+		};
+		DCD55CDEBA17C1B02830C81E = {
+			isa = "PBXBuildFile";
+			fileRef = "0CAE0DB61AFB725F04DBB735";
+		};
+		2D36BD6BD319DBA0C7BAF7BE = {
+			isa = "PBXBuildFile";
+			fileRef = "31E3470090A9050FCDEB5DA8";
+		};
+		71582B05A0679412019C6BD7 = {
+			isa = "PBXBuildFile";
+			fileRef = "4E29D84F3A08207094EFE465";
+		};
+		47A55460B40BB928825A81F3 = {
+			isa = "PBXBuildFile";
+			fileRef = "1D56CA96E7038E1F3E17F269";
+		};
+		733F87C0274ABC44B1082C6F = {
+			isa = "PBXBuildFile";
+			fileRef = "61A32AA580E9AC19C8F7D3F4";
+		};
+		47F32E716A620C6AA8A65525 = {
+			isa = "PBXBuildFile";
+			fileRef = "F92E757E7E4B25F461B77E11";
+		};
+		99B0C1DA1BFAA6D23FE14E96 = {
+			isa = "PBXBuildFile";
+			fileRef = "5075D2F7EC98C8591F709D63";
+		};
+		61271CFCC29A920A1808C6D6 = {
+			isa = "PBXBuildFile";
+			fileRef = "DC272A831C23FCDCCCF98E36";
+		};
+		B8FDC600A79A8DD30920248D = {
+			isa = "PBXBuildFile";
+			fileRef = "16B5A9B6404EC77B7D40F56C";
+		};
+		C939CA228B8DF8BC06A15897 = {
+			isa = "PBXSourcesBuildPhase";
+			files = ("9670547D34297BB62C03A6AA", "CD54370983156D8E5E9DA9D3", "35E3B1BEA98CAF4E2BB6C91F", "7423DD12E8DD5A2E448FB80C", "3E36DF9965F18EA8F21B8706", "291F0857EF24E516E989457E", "F793E0E7EB8180EAAC560066", "D7E3F530C6F48BD0EBE2F380", "C6C40693B2589BB446FBCBB6", "4940226BF2F4781D50C68EE6", "000EF08864A8CA5551D7A031", "D62A128C2F0D900E8F94C6D8", "657979DC3FF82AE7FEBD69EF", "C2F5DA03CE4AEA74B26EC358", "360FB41A1E398E72EED88836", "E41827D24645CCA9228D083D", "90265CBE01CC81E03B27795E", "DCD55CDEBA17C1B02830C81E", "2D36BD6BD319DBA0C7BAF7BE", "71582B05A0679412019C6BD7", "47A55460B40BB928825A81F3", "733F87C0274ABC44B1082C6F", "47F32E716A620C6AA8A65525", "99B0C1DA1BFAA6D23FE14E96", "61271CFCC29A920A1808C6D6", "B8FDC600A79A8DD30920248D");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3A0C339AB48DBC1513966A52 = {
+			isa = "PBXFrameworksBuildPhase";
+			files = ();
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C6B405FA04A2310E0922F49F = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "install-usbmuxd";
+				ARCHS = "arm64";
+				SKIP_INSTALL = "YES";
+				OTHER_LDFLAGS = ();
+				USE_HEADERMAP = "NO";
+				GCC_PREPROCESSOR_DEFINITIONS = ("HAVE_CONFIG_H=1");
+				HEADER_SEARCH_PATHS = ("$(SRCROOT)/VirtualMac/vz/install/mux", "$(SRCROOT)/VirtualMac/vendor/restore/usbmuxd/src", "$(SRCROOT)/VirtualMac/vendor/restore/libimobiledevice-glue/include", "$(SRCROOT)/VirtualMac/vendor/restore/libplist/include", "$(SRCROOT)/VirtualMac/vendor/restore/libplist/src", "$(SRCROOT)/VirtualMac/vendor/restore/libplist/libcnary/include");
+			};
+			name = "Debug";
+		};
+		C51156A95778E647E83D757A = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "install-usbmuxd";
+				ARCHS = "arm64";
+				SKIP_INSTALL = "YES";
+				OTHER_LDFLAGS = ();
+				USE_HEADERMAP = "NO";
+				GCC_PREPROCESSOR_DEFINITIONS = ("HAVE_CONFIG_H=1");
+				HEADER_SEARCH_PATHS = ("$(SRCROOT)/VirtualMac/vz/install/mux", "$(SRCROOT)/VirtualMac/vendor/restore/usbmuxd/src", "$(SRCROOT)/VirtualMac/vendor/restore/libimobiledevice-glue/include", "$(SRCROOT)/VirtualMac/vendor/restore/libplist/include", "$(SRCROOT)/VirtualMac/vendor/restore/libplist/src", "$(SRCROOT)/VirtualMac/vendor/restore/libplist/libcnary/include");
+			};
+			name = "Release";
+		};
+		AF74D04FB05AF656AB1CF944 = {
+			isa = "XCConfigurationList";
+			buildConfigurations = ("C6B405FA04A2310E0922F49F", "C51156A95778E647E83D757A");
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		BF43BA083A434ABB3433E046 = {
+			isa = "PBXNativeTarget";
+			name = "install-usbmuxd";
+			productName = "install-usbmuxd";
+			productType = "com.apple.product-type.tool";
+			productReference = "ED760F43A30DE51275779B94";
+			buildConfigurationList = "AF74D04FB05AF656AB1CF944";
+			buildPhases = ("C939CA228B8DF8BC06A15897", "3A0C339AB48DBC1513966A52");
+			buildRules = ();
+			dependencies = ();
+		};
+		B079C001D4F50E0F1B93450D = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/NSViewShim.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		B6C3135409A2A3DDF7972B85 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/install/install_macos.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		7657532B1C24B737E2DC3766 = {
+			isa = "PBXBuildFile";
+			fileRef = "B079C001D4F50E0F1B93450D";
+		};
+		C9A5829EFB2539CAE8C5C399 = {
+			isa = "PBXBuildFile";
+			fileRef = "B6C3135409A2A3DDF7972B85";
+		};
+		58906C24433DA3E8D30CD33E = {
+			isa = "PBXSourcesBuildPhase";
+			files = ("7657532B1C24B737E2DC3766", "C9A5829EFB2539CAE8C5C399");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		866873C28F59E5645258A881 = {
+			isa = "PBXFileReference";
+			name = "Foundation.framework";
+			path = "System/Library/Frameworks/Foundation.framework";
+			sourceTree = "SDKROOT";
+			lastKnownFileType = "wrapper.framework";
+		};
+		C08DACE08DB79A2402F6AF5F = {
+			isa = "PBXFileReference";
+			name = "Metal.framework";
+			path = "System/Library/Frameworks/Metal.framework";
+			sourceTree = "SDKROOT";
+			lastKnownFileType = "wrapper.framework";
+		};
+		95B3809FB6701C7B7D1BFBEC = {
+			isa = "PBXFileReference";
+			name = "UIKit.framework";
+			path = "System/Library/Frameworks/UIKit.framework";
+			sourceTree = "SDKROOT";
+			lastKnownFileType = "wrapper.framework";
+		};
+		22DAAAF7481B7FBAB1B8F2BF = {
+			isa = "PBXBuildFile";
+			fileRef = "866873C28F59E5645258A881";
+		};
+		B4FD2D24013BE9BC0A41DA64 = {
+			isa = "PBXBuildFile";
+			fileRef = "C08DACE08DB79A2402F6AF5F";
+		};
+		0F70AB3BC0ED26715D667711 = {
+			isa = "PBXBuildFile";
+			fileRef = "95B3809FB6701C7B7D1BFBEC";
+		};
+		E10052C646C16B24C1AF2F7A = {
+			isa = "PBXFrameworksBuildPhase";
+			files = ("22DAAAF7481B7FBAB1B8F2BF", "B4FD2D24013BE9BC0A41DA64", "0F70AB3BC0ED26715D667711");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		39D2428C95DAB8FA99918BF8 = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "install-macos";
+				ARCHS = "arm64";
+				SKIP_INSTALL = "YES";
+				OTHER_LDFLAGS = ("-Wl,-export_dynamic");
+			};
+			name = "Debug";
+		};
+		1806638EF6AAAA5F9C2EE36F = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "install-macos";
+				ARCHS = "arm64";
+				SKIP_INSTALL = "YES";
+				OTHER_LDFLAGS = ("-Wl,-export_dynamic");
+			};
+			name = "Release";
+		};
+		001AB2399B2EDD00DC45ED4E = {
+			isa = "XCConfigurationList";
+			buildConfigurations = ("39D2428C95DAB8FA99918BF8", "1806638EF6AAAA5F9C2EE36F");
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		D610F55F64AC3BACB9FEEEC5 = {
+			isa = "PBXNativeTarget";
+			name = "install-macos";
+			productName = "install-macos";
+			productType = "com.apple.product-type.tool";
+			productReference = "ADEAF84AACD93B077A4D0083";
+			buildConfigurationList = "001AB2399B2EDD00DC45ED4E";
+			buildPhases = ("58906C24433DA3E8D30CD33E", "E10052C646C16B24C1AF2F7A");
+			buildRules = ();
+			dependencies = ();
+		};
+		507826EA1CDB7B1388F87E9D = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/vzxpchook.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		D7AD6AA579A07F4DCE25ED35 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZPersonaSpawn.c";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.c";
+		};
+		EC50565D2E13377E18A406DC = {
+			isa = "PBXBuildFile";
+			fileRef = "507826EA1CDB7B1388F87E9D";
+		};
+		EF161F9CCD29470479DC5ECF = {
+			isa = "PBXBuildFile";
+			fileRef = "D7AD6AA579A07F4DCE25ED35";
+		};
+		A8B8E991A75E11CA28D83035 = {
+			isa = "PBXSourcesBuildPhase";
+			files = ("EC50565D2E13377E18A406DC", "EF161F9CCD29470479DC5ECF");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		00E482CC0D87E79A75BF2665 = {
+			isa = "PBXFrameworksBuildPhase";
+			files = ();
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		16A68B7E19C9BF6C1E8D3BB1 = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "VZHostCompat";
+				ARCHS = "arm64e";
+				SKIP_INSTALL = "YES";
+				OTHER_LDFLAGS = ("-Wl,-undefined,dynamic_lookup");
+				EXECUTABLE_PREFIX = "";
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				LD_DYLIB_INSTALL_NAME = "@rpath/$(EXECUTABLE_NAME)";
+			};
+			name = "Debug";
+		};
+		F3191A0A90690B3713F91F3D = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "VZHostCompat";
+				ARCHS = "arm64e";
+				SKIP_INSTALL = "YES";
+				OTHER_LDFLAGS = ("-Wl,-undefined,dynamic_lookup");
+				EXECUTABLE_PREFIX = "";
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				LD_DYLIB_INSTALL_NAME = "@rpath/$(EXECUTABLE_NAME)";
+			};
+			name = "Release";
+		};
+		2D044CF33FA116C6961FE835 = {
+			isa = "XCConfigurationList";
+			buildConfigurations = ("16A68B7E19C9BF6C1E8D3BB1", "F3191A0A90690B3713F91F3D");
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		C9547126D65599C341465643 = {
+			isa = "PBXNativeTarget";
+			name = "VZHostCompat";
+			productName = "VZHostCompat";
+			productType = "com.apple.product-type.library.dynamic";
+			productReference = "954AAE37094EF1A33C14F3C4";
+			buildConfigurationList = "2D044CF33FA116C6961FE835";
+			buildPhases = ("A8B8E991A75E11CA28D83035", "00E482CC0D87E79A75BF2665");
+			buildRules = ();
+			dependencies = ();
+		};
+		EC53EB71184A4CC9C082E558 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/installationhook.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		8F5DABB911724B7D50469B2F = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/installation_usb_shim.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		9896B04BE60A823715BFC477 = {
+			isa = "PBXBuildFile";
+			fileRef = "EC53EB71184A4CC9C082E558";
+		};
+		7E08A4C77D55B5198FF254BB = {
+			isa = "PBXBuildFile";
+			fileRef = "8F5DABB911724B7D50469B2F";
+		};
+		3403F44B3CB71EA74E1C8295 = {
+			isa = "PBXSourcesBuildPhase";
+			files = ("9896B04BE60A823715BFC477", "7E08A4C77D55B5198FF254BB");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		94C8C3216CD5CC1429BC359D = {
+			isa = "PBXFileReference";
+			name = "CoreFoundation.framework";
+			path = "System/Library/Frameworks/CoreFoundation.framework";
+			sourceTree = "SDKROOT";
+			lastKnownFileType = "wrapper.framework";
+		};
+		AB2CBF563FE07DE888AC78D7 = {
+			isa = "PBXFileReference";
+			name = "IOKit.framework";
+			path = "System/Library/Frameworks/IOKit.framework";
+			sourceTree = "SDKROOT";
+			lastKnownFileType = "wrapper.framework";
+		};
+		37E77D9EFAA46AC7F517E48A = {
+			isa = "PBXBuildFile";
+			fileRef = "94C8C3216CD5CC1429BC359D";
+		};
+		00D60F6DC5F09E05B26C084D = {
+			isa = "PBXBuildFile";
+			fileRef = "AB2CBF563FE07DE888AC78D7";
+		};
+		4A1845DA9D138F58EFCF7254 = {
+			isa = "PBXFrameworksBuildPhase";
+			files = ("37E77D9EFAA46AC7F517E48A", "00D60F6DC5F09E05B26C084D");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C39928F7D0B4D0D172E0054D = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "InstallationCompat";
+				ARCHS = "arm64e";
+				SKIP_INSTALL = "YES";
+				OTHER_LDFLAGS = ("-Wl,-undefined,dynamic_lookup", "-Wl,-reexport_library,$(SRCROOT)/VirtualMac/vz/host/DiskArbitration-iOS.tbd");
+				EXECUTABLE_PREFIX = "";
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				LD_DYLIB_INSTALL_NAME = "@rpath/$(EXECUTABLE_NAME)";
+			};
+			name = "Debug";
+		};
+		AC89C348B35D755B48026966 = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "InstallationCompat";
+				ARCHS = "arm64e";
+				SKIP_INSTALL = "YES";
+				OTHER_LDFLAGS = ("-Wl,-undefined,dynamic_lookup", "-Wl,-reexport_library,$(SRCROOT)/VirtualMac/vz/host/DiskArbitration-iOS.tbd");
+				EXECUTABLE_PREFIX = "";
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				LD_DYLIB_INSTALL_NAME = "@rpath/$(EXECUTABLE_NAME)";
+			};
+			name = "Release";
+		};
+		AB954EEF2E407868AD0FAE30 = {
+			isa = "XCConfigurationList";
+			buildConfigurations = ("C39928F7D0B4D0D172E0054D", "AC89C348B35D755B48026966");
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		6615A4FC96FAA61B593FABAA = {
+			isa = "PBXNativeTarget";
+			name = "InstallationCompat";
+			productName = "InstallationCompat";
+			productType = "com.apple.product-type.library.dynamic";
+			productReference = "0DD9460A10BFDF1D41B006F0";
+			buildConfigurationList = "AB954EEF2E407868AD0FAE30";
+			buildPhases = ("3403F44B3CB71EA74E1C8295", "4A1845DA9D138F58EFCF7254");
+			buildRules = ();
+			dependencies = ();
+		};
+		7D9CBE7931C531DA352646E4 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/lsshim.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		341D4D6F94CA2F4E33C416BD = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/vmmhook.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		B2AE4B845C1EF15DF2A74C5D = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZNativeTouchBackend.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		33AE51859234851F5C0E42D7 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/pvg_trace.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		6DF0F9EEFA3CFE2B0703D7A7 = {
+			isa = "PBXBuildFile";
+			fileRef = "7D9CBE7931C531DA352646E4";
+		};
+		43BD40F2319536B5947D53D0 = {
+			isa = "PBXBuildFile";
+			fileRef = "341D4D6F94CA2F4E33C416BD";
+		};
+		5DE465872B69DB14EA36CF1E = {
+			isa = "PBXBuildFile";
+			fileRef = "B2AE4B845C1EF15DF2A74C5D";
+		};
+		BEEB9FF1A4D2B55B179B4987 = {
+			isa = "PBXBuildFile";
+			fileRef = "33AE51859234851F5C0E42D7";
+		};
+		219888D2FD632B2854C5966E = {
+			isa = "PBXSourcesBuildPhase";
+			files = ("6DF0F9EEFA3CFE2B0703D7A7", "43BD40F2319536B5947D53D0", "5DE465872B69DB14EA36CF1E", "BEEB9FF1A4D2B55B179B4987");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5F90CECED0075107B5891690 = {
+			isa = "PBXFileReference";
+			name = "AVFAudio.framework";
+			path = "System/Library/Frameworks/AVFAudio.framework";
+			sourceTree = "SDKROOT";
+			lastKnownFileType = "wrapper.framework";
+		};
+		640D0534EFD4921BD19CC58B = {
+			isa = "PBXBuildFile";
+			fileRef = "5F90CECED0075107B5891690";
+		};
+		35C2089665C08B7ED45E132F = {
+			isa = "PBXBuildFile";
+			fileRef = "94C8C3216CD5CC1429BC359D";
+		};
+		D0248EA64BEB9D54C919F75F = {
+			isa = "PBXBuildFile";
+			fileRef = "866873C28F59E5645258A881";
+		};
+		6886E88433348A807B698356 = {
+			isa = "PBXBuildFile";
+			fileRef = "AB2CBF563FE07DE888AC78D7";
+		};
+		89FA7A4638C23081D42763B9 = {
+			isa = "PBXBuildFile";
+			fileRef = "C08DACE08DB79A2402F6AF5F";
+		};
+		3B954068B69B6D9B37E8FD39 = {
+			isa = "PBXFrameworksBuildPhase";
+			files = ("640D0534EFD4921BD19CC58B", "35C2089665C08B7ED45E132F", "D0248EA64BEB9D54C919F75F", "6886E88433348A807B698356", "89FA7A4638C23081D42763B9");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3DE0C227A5F66643F7CBE8BF = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "LaunchServicesCompat";
+				ARCHS = "arm64e";
+				SKIP_INSTALL = "YES";
+				OTHER_LDFLAGS = ("-Wl,-undefined,dynamic_lookup", "-Wl,-reexport_framework,CoreServices");
+				EXECUTABLE_PREFIX = "";
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				LD_DYLIB_INSTALL_NAME = "@rpath/$(EXECUTABLE_NAME)";
+			};
+			name = "Debug";
+		};
+		AD3040499C2C081C7F6D213B = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "LaunchServicesCompat";
+				ARCHS = "arm64e";
+				SKIP_INSTALL = "YES";
+				OTHER_LDFLAGS = ("-Wl,-undefined,dynamic_lookup", "-Wl,-reexport_framework,CoreServices");
+				EXECUTABLE_PREFIX = "";
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				LD_DYLIB_INSTALL_NAME = "@rpath/$(EXECUTABLE_NAME)";
+			};
+			name = "Release";
+		};
+		1CB3CED43A713332DD720A66 = {
+			isa = "XCConfigurationList";
+			buildConfigurations = ("3DE0C227A5F66643F7CBE8BF", "AD3040499C2C081C7F6D213B");
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		9810C2005C353EE3F0D204CC = {
+			isa = "PBXNativeTarget";
+			name = "LaunchServicesCompat";
+			productName = "LaunchServicesCompat";
+			productType = "com.apple.product-type.library.dynamic";
+			productReference = "03699B7233C5AF7B09011E1E";
+			buildConfigurationList = "1CB3CED43A713332DD720A66";
+			buildPhases = ("219888D2FD632B2854C5966E", "3B954068B69B6D9B37E8FD39");
+			buildRules = ();
+			dependencies = ();
+		};
+		DD8E0DC72CBB8D4E1C003021 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/native_bc_texture_support.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		DA34D1598BE5364A4AADBB50 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/metalshim.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		6C4B7E625D863EDE16EF3B6D = {
+			isa = "PBXBuildFile";
+			fileRef = "DD8E0DC72CBB8D4E1C003021";
+		};
+		C1E812D714B809F4E219F987 = {
+			isa = "PBXBuildFile";
+			fileRef = "DA34D1598BE5364A4AADBB50";
+		};
+		FDE630FC2A725FC23D73DA76 = {
+			isa = "PBXSourcesBuildPhase";
+			files = ("6C4B7E625D863EDE16EF3B6D", "C1E812D714B809F4E219F987");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BDB384D3AD13B0FBEA9E6BF7 = {
+			isa = "PBXBuildFile";
+			fileRef = "866873C28F59E5645258A881";
+		};
+		7EEC9373B7520BDE01C41505 = {
+			isa = "PBXFrameworksBuildPhase";
+			files = ("BDB384D3AD13B0FBEA9E6BF7");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F6F7732E4F3980EE1A2ACFF5 = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "MetalCompat";
+				ARCHS = "arm64e";
+				SKIP_INSTALL = "YES";
+				OTHER_LDFLAGS = ("-Wl,-reexport_framework,Metal");
+				EXECUTABLE_PREFIX = "";
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				LD_DYLIB_INSTALL_NAME = "@rpath/$(EXECUTABLE_NAME)";
+			};
+			name = "Debug";
+		};
+		B84A2F77DA5861D4BDF01023 = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "MetalCompat";
+				ARCHS = "arm64e";
+				SKIP_INSTALL = "YES";
+				OTHER_LDFLAGS = ("-Wl,-reexport_framework,Metal");
+				EXECUTABLE_PREFIX = "";
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				LD_DYLIB_INSTALL_NAME = "@rpath/$(EXECUTABLE_NAME)";
+			};
+			name = "Release";
+		};
+		EA60381EBED2CD55C2E03572 = {
+			isa = "XCConfigurationList";
+			buildConfigurations = ("F6F7732E4F3980EE1A2ACFF5", "B84A2F77DA5861D4BDF01023");
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		7A9B7B76140C36164DD98814 = {
+			isa = "PBXNativeTarget";
+			name = "MetalCompat";
+			productName = "MetalCompat";
+			productType = "com.apple.product-type.library.dynamic";
+			productReference = "3783982AEA6441A16DA89DA3";
+			buildConfigurationList = "EA60381EBED2CD55C2E03572";
+			buildPhases = ("FDE630FC2A725FC23D73DA76", "7EEC9373B7520BDE01C41505");
+			buildRules = ();
+			dependencies = ();
+		};
+		E3F0238BB10834480D6EF797 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZAppSettings.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		9923A66D173E6527C5D1D64D = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZRuntimePaths.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		203A6A2B3BC47D684F3400C1 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZGamepadBridge.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		4917FD2EC879BE86DA7E87B4 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZGamepadSettingsViewController.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		CA6667828720819AF00F3649 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZDiagnostics.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		D3A34A3E47E19D391F2B8479 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZFailureDetailsViewController.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		0CEA682260E2781300CE7096 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZRestoreCatalog.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		4CA6CC65876C524E53EA7B46 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZSupport.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		76CDDCD2A9076C49370D6F96 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZGuestTools.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		C0EC2C3162E6F6FD9AD2E99D = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZGuestRuntimePolicy.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		A344C82EF69A9688965B7710 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZNewVMViewController.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		496C83D29021F2E1A2E0E185 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZProgressViewController.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		6609A809554DB16EB7F5A879 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZSettingsViewController.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		FE38AE14D6533747444B5F0C = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZTrackpadScrollBridge.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		CCBA11D2BF63808F8F10697B = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZVMLibraryViewController.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		279E465BBA4AC2ADAA22FEC9 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZNativeTouchIdentity.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		C55089CA374D1E99CB157521 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZNativeTouchContacts.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		0DB606BB651CAD6F9A8EBB09 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VZNativeTouchInput.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		3F70EF6DC06FA11E05294717 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vz/host/VirtualMacApp.m";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "sourcecode.c.objc";
+		};
+		CCE84C70BB79381C777E65B7 = {
+			isa = "PBXBuildFile";
+			fileRef = "B079C001D4F50E0F1B93450D";
+		};
+		966FEAF9A043CC6984AB8ACA = {
+			isa = "PBXBuildFile";
+			fileRef = "E3F0238BB10834480D6EF797";
+		};
+		6EF559997AF6E667E510B61B = {
+			isa = "PBXBuildFile";
+			fileRef = "9923A66D173E6527C5D1D64D";
+		};
+		74F21A9D42A796D29FC9F4D0 = {
+			isa = "PBXBuildFile";
+			fileRef = "D7AD6AA579A07F4DCE25ED35";
+		};
+		F6D8813FE074378D45C0280A = {
+			isa = "PBXBuildFile";
+			fileRef = "203A6A2B3BC47D684F3400C1";
+		};
+		C43D01DD752913AD63578064 = {
+			isa = "PBXBuildFile";
+			fileRef = "4917FD2EC879BE86DA7E87B4";
+		};
+		F1DDE729E04A247AF67FE8F4 = {
+			isa = "PBXBuildFile";
+			fileRef = "CA6667828720819AF00F3649";
+		};
+		89FC382EA8A23C11C4D72487 = {
+			isa = "PBXBuildFile";
+			fileRef = "D3A34A3E47E19D391F2B8479";
+		};
+		65065C5AF130836873A4938B = {
+			isa = "PBXBuildFile";
+			fileRef = "0CEA682260E2781300CE7096";
+		};
+		F480BB332ACE36AD882553EE = {
+			isa = "PBXBuildFile";
+			fileRef = "4CA6CC65876C524E53EA7B46";
+		};
+		961C0198C94EADBD4BDEB52F = {
+			isa = "PBXBuildFile";
+			fileRef = "76CDDCD2A9076C49370D6F96";
+		};
+		BDADB6580479B68DDBFCA626 = {
+			isa = "PBXBuildFile";
+			fileRef = "C0EC2C3162E6F6FD9AD2E99D";
+		};
+		43386C5D1826EEF623CA9651 = {
+			isa = "PBXBuildFile";
+			fileRef = "A344C82EF69A9688965B7710";
+		};
+		B65B2DB89A6985D9D46EC59B = {
+			isa = "PBXBuildFile";
+			fileRef = "496C83D29021F2E1A2E0E185";
+		};
+		D6C478473AD404CBE3B9D11D = {
+			isa = "PBXBuildFile";
+			fileRef = "6609A809554DB16EB7F5A879";
+		};
+		DEF16E1F105F615823AB8E4A = {
+			isa = "PBXBuildFile";
+			fileRef = "FE38AE14D6533747444B5F0C";
+		};
+		C2215B08BD8E63857A307A51 = {
+			isa = "PBXBuildFile";
+			fileRef = "CCBA11D2BF63808F8F10697B";
+		};
+		ACCA0235BE2B770F3F7BBCDF = {
+			isa = "PBXBuildFile";
+			fileRef = "279E465BBA4AC2ADAA22FEC9";
+		};
+		1B599EED857D242DEB7630D9 = {
+			isa = "PBXBuildFile";
+			fileRef = "C55089CA374D1E99CB157521";
+		};
+		AA948DA5D9807B7D84C0E01C = {
+			isa = "PBXBuildFile";
+			fileRef = "0DB606BB651CAD6F9A8EBB09";
+		};
+		97ECEF498789810F6597F0CE = {
+			isa = "PBXBuildFile";
+			fileRef = "3F70EF6DC06FA11E05294717";
+		};
+		8780EB96630E5CF278A534E5 = {
+			isa = "PBXSourcesBuildPhase";
+			files = ("CCE84C70BB79381C777E65B7", "966FEAF9A043CC6984AB8ACA", "6EF559997AF6E667E510B61B", "74F21A9D42A796D29FC9F4D0", "F6D8813FE074378D45C0280A", "C43D01DD752913AD63578064", "F1DDE729E04A247AF67FE8F4", "89FC382EA8A23C11C4D72487", "65065C5AF130836873A4938B", "F480BB332ACE36AD882553EE", "961C0198C94EADBD4BDEB52F", "BDADB6580479B68DDBFCA626", "43386C5D1826EEF623CA9651", "B65B2DB89A6985D9D46EC59B", "D6C478473AD404CBE3B9D11D", "DEF16E1F105F615823AB8E4A", "C2215B08BD8E63857A307A51", "ACCA0235BE2B770F3F7BBCDF", "1B599EED857D242DEB7630D9", "AA948DA5D9807B7D84C0E01C", "97ECEF498789810F6597F0CE");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BF63F483C5B806A8088B2895 = {
+			isa = "PBXFileReference";
+			name = "CoreImage.framework";
+			path = "System/Library/Frameworks/CoreImage.framework";
+			sourceTree = "SDKROOT";
+			lastKnownFileType = "wrapper.framework";
+		};
+		365A98A7B66AE3319C869AF9 = {
+			isa = "PBXFileReference";
+			name = "GameController.framework";
+			path = "System/Library/Frameworks/GameController.framework";
+			sourceTree = "SDKROOT";
+			lastKnownFileType = "wrapper.framework";
+		};
+		DABFF6CF51C112E00971E60F = {
+			isa = "PBXFileReference";
+			name = "QuartzCore.framework";
+			path = "System/Library/Frameworks/QuartzCore.framework";
+			sourceTree = "SDKROOT";
+			lastKnownFileType = "wrapper.framework";
+		};
+		67AE92F86A9E89B13D6FCA90 = {
+			isa = "PBXFileReference";
+			name = "Security.framework";
+			path = "System/Library/Frameworks/Security.framework";
+			sourceTree = "SDKROOT";
+			lastKnownFileType = "wrapper.framework";
+		};
+		24209FA645D4BA61AD79F3D1 = {
+			isa = "PBXFileReference";
+			name = "UniformTypeIdentifiers.framework";
+			path = "System/Library/Frameworks/UniformTypeIdentifiers.framework";
+			sourceTree = "SDKROOT";
+			lastKnownFileType = "wrapper.framework";
+		};
+		07DB8BB4E2C47291B7A2DE1D = {
+			isa = "PBXBuildFile";
+			fileRef = "5F90CECED0075107B5891690";
+		};
+		79781EB0CA5677282D20DEFE = {
+			isa = "PBXBuildFile";
+			fileRef = "BF63F483C5B806A8088B2895";
+		};
+		56C4E760CD1B4E659ED7FBEC = {
+			isa = "PBXBuildFile";
+			fileRef = "866873C28F59E5645258A881";
+		};
+		8C549E3857164582CFA073EF = {
+			isa = "PBXBuildFile";
+			fileRef = "365A98A7B66AE3319C869AF9";
+		};
+		8C3B8F24830761A2710CBFE8 = {
+			isa = "PBXBuildFile";
+			fileRef = "C08DACE08DB79A2402F6AF5F";
+		};
+		8AAEC348DC203556389848AB = {
+			isa = "PBXBuildFile";
+			fileRef = "DABFF6CF51C112E00971E60F";
+		};
+		D26644AA1F8C4BAE34C0615F = {
+			isa = "PBXBuildFile";
+			fileRef = "67AE92F86A9E89B13D6FCA90";
+		};
+		C3D7B44718C8EB8EC6DEB3AF = {
+			isa = "PBXBuildFile";
+			fileRef = "95B3809FB6701C7B7D1BFBEC";
+		};
+		365D2CFD56B565FA2144D03E = {
+			isa = "PBXBuildFile";
+			fileRef = "24209FA645D4BA61AD79F3D1";
+		};
+		8DA6CFAA4CB73F6C9E89CE4B = {
+			isa = "PBXFrameworksBuildPhase";
+			files = ("07DB8BB4E2C47291B7A2DE1D", "79781EB0CA5677282D20DEFE", "56C4E760CD1B4E659ED7FBEC", "8C549E3857164582CFA073EF", "8C3B8F24830761A2710CBFE8", "8AAEC348DC203556389848AB", "D26644AA1F8C4BAE34C0615F", "C3D7B44718C8EB8EC6DEB3AF", "365D2CFD56B565FA2144D03E");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E16FE6F0F112DEFB18F3DA46 = {
+			isa = "PBXBuildFile";
+			fileRef = "DA4A9FC1A8E21CB2E83E9C13";
+		};
+		17D53B615376D12C5B6EC09F = {
+			isa = "PBXBuildFile";
+			fileRef = "DD7D86DBF019F770C8F91AF9";
+		};
+		89B000250FD6DE58A8D8D5CC = {
+			isa = "PBXBuildFile";
+			fileRef = "B01AB95380800EDBE3F66F74";
+		};
+		B95577BE1636AB6A3F9E9EE1 = {
+			isa = "PBXBuildFile";
+			fileRef = "F7FACD1DD86061C01DDF84C7";
+		};
+		1439C7105A79274EF20FB5E7 = {
+			isa = "PBXBuildFile";
+			fileRef = "139A8C8A6E563917670F120D";
+		};
+		DAFE4E21ABE122FD904C813C = {
+			isa = "PBXResourcesBuildPhase";
+			files = ("E16FE6F0F112DEFB18F3DA46", "17D53B615376D12C5B6EC09F", "89B000250FD6DE58A8D8D5CC", "B95577BE1636AB6A3F9E9EE1", "1439C7105A79274EF20FB5E7");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9380729A8363F1E6B183D48F = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/installers/golden-gate.png";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.png";
+		};
+		91AB7AA8BD6D776A84E8D5D6 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/installers/ipsw.png";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.png";
+		};
+		DFB8DDBD35BF54F15A9FE9DF = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/installers/monterey.png";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.png";
+		};
+		E05D0A25645F28ED7597CF7A = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/installers/sequoia.png";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.png";
+		};
+		AE438DED49E3AE8C568968C3 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/installers/sonoma.png";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.png";
+		};
+		45E6E4C80BA9C467D4F5E884 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/installers/tahoe.png";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.png";
+		};
+		3FE1D3082B961C2CF657A103 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/installers/ventura.png";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.png";
+		};
+		A72FA4E1A6E425F9B61C4F0D = {
+			isa = "PBXBuildFile";
+			fileRef = "9380729A8363F1E6B183D48F";
+		};
+		C99AD7C20A99239582B0E0FB = {
+			isa = "PBXBuildFile";
+			fileRef = "91AB7AA8BD6D776A84E8D5D6";
+		};
+		72AD4B8DEE7D1DBD369F041A = {
+			isa = "PBXBuildFile";
+			fileRef = "DFB8DDBD35BF54F15A9FE9DF";
+		};
+		EC59D3B36A8BF83D53E34D2B = {
+			isa = "PBXBuildFile";
+			fileRef = "E05D0A25645F28ED7597CF7A";
+		};
+		0444D86099197FC4379D60F1 = {
+			isa = "PBXBuildFile";
+			fileRef = "AE438DED49E3AE8C568968C3";
+		};
+		A1B908E8D1A956D5E54F00AA = {
+			isa = "PBXBuildFile";
+			fileRef = "45E6E4C80BA9C467D4F5E884";
+		};
+		E2DB9079DEEB46A44F8CD4EB = {
+			isa = "PBXBuildFile";
+			fileRef = "3FE1D3082B961C2CF657A103";
+		};
+		1AA6B06C2DDA2375B2989820 = {
+			isa = "PBXCopyFilesBuildPhase";
+			files = ("A72FA4E1A6E425F9B61C4F0D", "C99AD7C20A99239582B0E0FB", "72AD4B8DEE7D1DBD369F041A", "EC59D3B36A8BF83D53E34D2B", "0444D86099197FC4379D60F1", "A1B908E8D1A956D5E54F00AA", "E2DB9079DEEB46A44F8CD4EB");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Bundle installers";
+			dstSubfolderSpec = 1;
+			dstPath = "Installers";
+		};
+		F072FC77C3EDCFBB78342299 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/wallpapers/golden-gate.jpg";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.jpeg";
+		};
+		49B1E4D66521A1E462552099 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/wallpapers/monterey.jpg";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.jpeg";
+		};
+		7C96FCFAA0E97F7B251998C3 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/wallpapers/new.png";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.png";
+		};
+		E4A153E81D64062F89B2D97A = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/wallpapers/sequoia.jpg";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.jpeg";
+		};
+		AB3B48AF166E5D92C6812E28 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/wallpapers/sonoma.jpg";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.jpeg";
+		};
+		8E86F763DD6849255692AD8E = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/wallpapers/tahoe.jpg";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.jpeg";
+		};
+		C44304B81F3407138F6FD7CF = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/wallpapers/tiger.jpg";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.jpeg";
+		};
+		63FB7CBBF02A155A8490E0C0 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/wallpapers/ventura.jpg";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.jpeg";
+		};
+		3F75E3CA98CC88F2E80E685B = {
+			isa = "PBXBuildFile";
+			fileRef = "F072FC77C3EDCFBB78342299";
+		};
+		665913DFAAAC906ED7879F08 = {
+			isa = "PBXBuildFile";
+			fileRef = "49B1E4D66521A1E462552099";
+		};
+		346CEA753D6CDDBE56140C49 = {
+			isa = "PBXBuildFile";
+			fileRef = "7C96FCFAA0E97F7B251998C3";
+		};
+		4F491EE8115E036DF312209C = {
+			isa = "PBXBuildFile";
+			fileRef = "E4A153E81D64062F89B2D97A";
+		};
+		E648174B107B7A3C31F4632C = {
+			isa = "PBXBuildFile";
+			fileRef = "AB3B48AF166E5D92C6812E28";
+		};
+		66F879D2A7EAE3DA5C9A086F = {
+			isa = "PBXBuildFile";
+			fileRef = "8E86F763DD6849255692AD8E";
+		};
+		EAC98B598A17606799A27081 = {
+			isa = "PBXBuildFile";
+			fileRef = "C44304B81F3407138F6FD7CF";
+		};
+		3F6D6C40F3285AE01BF64DA1 = {
+			isa = "PBXBuildFile";
+			fileRef = "63FB7CBBF02A155A8490E0C0";
+		};
+		2D6282B450C7B2CA7656D975 = {
+			isa = "PBXCopyFilesBuildPhase";
+			files = ("3F75E3CA98CC88F2E80E685B", "665913DFAAAC906ED7879F08", "346CEA753D6CDDBE56140C49", "4F491EE8115E036DF312209C", "E648174B107B7A3C31F4632C", "66F879D2A7EAE3DA5C9A086F", "EAC98B598A17606799A27081", "3F6D6C40F3285AE01BF64DA1");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Bundle wallpapers";
+			dstSubfolderSpec = 1;
+			dstPath = "Wallpapers";
+		};
+		0BF4A90885644E04528101A2 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/developers/LemomQ.png";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.png";
+		};
+		23B8CF560A7D3CE8E13B6C79 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/developers/jamesy0ung.jpg";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.jpeg";
+		};
+		AD0CB470366F59E831F335CA = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/developers/ma-syu.jpg";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.jpeg";
+		};
+		9A2BA58DAB1915329A71B91C = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/developers/nfzerox.png";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.png";
+		};
+		FB4E4EA8C22F0ED53586D9E5 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/assets/developers/qwqVictor.jpg";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "image.jpeg";
+		};
+		EB5641E8AD455BED63051B23 = {
+			isa = "PBXBuildFile";
+			fileRef = "0BF4A90885644E04528101A2";
+		};
+		97454D94E90BA569ACBCC379 = {
+			isa = "PBXBuildFile";
+			fileRef = "23B8CF560A7D3CE8E13B6C79";
+		};
+		D43FD03DA763DC55A5F79406 = {
+			isa = "PBXBuildFile";
+			fileRef = "AD0CB470366F59E831F335CA";
+		};
+		4D60164CA4CB2B629C223D2E = {
+			isa = "PBXBuildFile";
+			fileRef = "9A2BA58DAB1915329A71B91C";
+		};
+		BC35E98D293A916C976E6FE0 = {
+			isa = "PBXBuildFile";
+			fileRef = "FB4E4EA8C22F0ED53586D9E5";
+		};
+		63D86939E6CF5FBCBDBF6026 = {
+			isa = "PBXCopyFilesBuildPhase";
+			files = ("EB5641E8AD455BED63051B23", "97454D94E90BA569ACBCC379", "D43FD03DA763DC55A5F79406", "4D60164CA4CB2B629C223D2E", "BC35E98D293A916C976E6FE0");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Bundle developers";
+			dstSubfolderSpec = 1;
+			dstPath = "Developers";
+		};
+		811EDD7BFBA460ED33A45B84 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libimobiledevice-glue/COPYING";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "text";
+		};
+		C133F646A9090F885EFDBBB1 = {
+			isa = "PBXBuildFile";
+			fileRef = "811EDD7BFBA460ED33A45B84";
+		};
+		B6CB6A38C7474D6B4022042E = {
+			isa = "PBXCopyFilesBuildPhase";
+			files = ("C133F646A9090F885EFDBBB1");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Include libimobiledevice-glue/COPYING";
+			dstPath = "Licenses/libimobiledevice-glue";
+			dstSubfolderSpec = 1;
+		};
+		4A4F760FEB84E2D573FFE3BF = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/COPYING";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "text";
+		};
+		4DBC733041866A1781877D66 = {
+			isa = "PBXBuildFile";
+			fileRef = "4A4F760FEB84E2D573FFE3BF";
+		};
+		DD9A2D907D01D723ED9388F7 = {
+			isa = "PBXCopyFilesBuildPhase";
+			files = ("4DBC733041866A1781877D66");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Include libplist/COPYING";
+			dstPath = "Licenses/libplist";
+			dstSubfolderSpec = 1;
+		};
+		8DEDA3241DA7DE5FF5FCCE00 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/COPYING.LESSER";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "text";
+		};
+		073D84BB0E3F07854D41BDA3 = {
+			isa = "PBXBuildFile";
+			fileRef = "8DEDA3241DA7DE5FF5FCCE00";
+		};
+		8F304F9C7C2817E0E4AC4C08 = {
+			isa = "PBXCopyFilesBuildPhase";
+			files = ("073D84BB0E3F07854D41BDA3");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Include libplist/COPYING.LESSER";
+			dstPath = "Licenses/libplist";
+			dstSubfolderSpec = 1;
+		};
+		FC9672263E02D3DDE9AAA257 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/libplist/libcnary/COPYING";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "text";
+		};
+		BC77EB7303E20DA58FC05238 = {
+			isa = "PBXBuildFile";
+			fileRef = "FC9672263E02D3DDE9AAA257";
+		};
+		FE94594D0CB3DCE41E22764E = {
+			isa = "PBXCopyFilesBuildPhase";
+			files = ("BC77EB7303E20DA58FC05238");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Include libplist/libcnary/COPYING";
+			dstPath = "Licenses/libplist/libcnary";
+			dstSubfolderSpec = 1;
+		};
+		5DD763AA0AD40F73D9689BFF = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/usbmuxd/COPYING.GPLv2";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "text";
+		};
+		CE369B009B230CAC7150E26D = {
+			isa = "PBXBuildFile";
+			fileRef = "5DD763AA0AD40F73D9689BFF";
+		};
+		C438A24590BA6507E52DA5A0 = {
+			isa = "PBXCopyFilesBuildPhase";
+			files = ("CE369B009B230CAC7150E26D");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Include usbmuxd/COPYING.GPLv2";
+			dstPath = "Licenses/usbmuxd";
+			dstSubfolderSpec = 1;
+		};
+		71472B0DDA4BE58D89C9DB88 = {
+			isa = "PBXFileReference";
+			path = "VirtualMac/vendor/restore/usbmuxd/COPYING.GPLv3";
+			sourceTree = "SOURCE_ROOT";
+			lastKnownFileType = "text";
+		};
+		7D1A2645991C1BAFBE3A654B = {
+			isa = "PBXBuildFile";
+			fileRef = "71472B0DDA4BE58D89C9DB88";
+		};
+		DB020B4EB719251D9F7E5840 = {
+			isa = "PBXCopyFilesBuildPhase";
+			files = ("7D1A2645991C1BAFBE3A654B");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Include usbmuxd/COPYING.GPLv3";
+			dstPath = "Licenses/usbmuxd";
+			dstSubfolderSpec = 1;
+		};
+		56A377F6FA021EE404FEC591 = {
+			isa = "PBXBuildFile";
+			fileRef = "954AAE37094EF1A33C14F3C4";
+		};
+		792217DACF7893F15F356EF2 = {
+			isa = "PBXCopyFilesBuildPhase";
+			files = ("56A377F6FA021EE404FEC591");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Embed host adapter";
+			dstPath = "";
+			dstSubfolderSpec = 1;
+		};
+		FF4421E6DB00A81A8C14F4A1 = {
+			isa = "PBXBuildFile";
+			fileRef = "5AFAA21E85B55847D941BC32";
+		};
+		2F414FD0D9BC6601F8195599 = {
+			isa = "PBXBuildFile";
+			fileRef = "ADEAF84AACD93B077A4D0083";
+		};
+		211855A465A5A8DD7D3CE40E = {
+			isa = "PBXBuildFile";
+			fileRef = "ED760F43A30DE51275779B94";
+		};
+		47D07E01DA971EFCA37B52B5 = {
+			isa = "PBXBuildFile";
+			fileRef = "954AAE37094EF1A33C14F3C4";
+		};
+		40090FB4896704DE06607A96 = {
+			isa = "PBXCopyFilesBuildPhase";
+			files = ("FF4421E6DB00A81A8C14F4A1", "2F414FD0D9BC6601F8195599", "211855A465A5A8DD7D3CE40E", "47D07E01DA971EFCA37B52B5");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Embed Install";
+			dstPath = "Install";
+			dstSubfolderSpec = 1;
+		};
+		9C1F21EE8C11206B41A15EAC = {
+			isa = "PBXBuildFile";
+			fileRef = "03699B7233C5AF7B09011E1E";
+		};
+		5DC464E1F5AEFD6112BF1FB4 = {
+			isa = "PBXBuildFile";
+			fileRef = "3783982AEA6441A16DA89DA3";
+		};
+		E3797C6FCD31BB922F147805 = {
+			isa = "PBXCopyFilesBuildPhase";
+			files = ("9C1F21EE8C11206B41A15EAC", "5DC464E1F5AEFD6112BF1FB4");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Embed payload/Frameworks";
+			dstPath = "payload/Frameworks";
+			dstSubfolderSpec = 1;
+		};
+		8FD50E1471F1A92DCA6BE452 = {
+			isa = "PBXBuildFile";
+			fileRef = "0DD9460A10BFDF1D41B006F0";
+		};
+		7C264F9A942EDC46B25D5687 = {
+			isa = "PBXCopyFilesBuildPhase";
+			files = ("8FD50E1471F1A92DCA6BE452");
+			buildActionMask = 2147483647;
+			runOnlyForDeploymentPostprocessing = 0;
+			name = "Embed payload/Installation.xpc/Contents/Frameworks";
+			dstPath = "payload/Installation.xpc/Contents/Frameworks";
+			dstSubfolderSpec = 1;
+		};
+		602995C85941C01ECE15130E = {
+			isa = "PBXContainerItemProxy";
+			containerPortal = "8DDCEBB05E18D561D35DBA33";
+			proxyType = 1;
+			remoteGlobalIDString = "8A8CB9114787CFEA031239F7";
+			remoteInfo = "install-launcher";
+		};
+		F4DD33897A5DDE48D5542DB8 = {
+			isa = "PBXTargetDependency";
+			target = "8A8CB9114787CFEA031239F7";
+			targetProxy = "602995C85941C01ECE15130E";
+		};
+		73DC9C62DB60C61C73C7911A = {
+			isa = "PBXContainerItemProxy";
+			containerPortal = "8DDCEBB05E18D561D35DBA33";
+			proxyType = 1;
+			remoteGlobalIDString = "BF43BA083A434ABB3433E046";
+			remoteInfo = "install-usbmuxd";
+		};
+		60E5679E0CCBCB0798E6C0F9 = {
+			isa = "PBXTargetDependency";
+			target = "BF43BA083A434ABB3433E046";
+			targetProxy = "73DC9C62DB60C61C73C7911A";
+		};
+		94B52CF255DADC52C8477295 = {
+			isa = "PBXContainerItemProxy";
+			containerPortal = "8DDCEBB05E18D561D35DBA33";
+			proxyType = 1;
+			remoteGlobalIDString = "D610F55F64AC3BACB9FEEEC5";
+			remoteInfo = "install-macos";
+		};
+		135035B5E87367C4FA82A0A2 = {
+			isa = "PBXTargetDependency";
+			target = "D610F55F64AC3BACB9FEEEC5";
+			targetProxy = "94B52CF255DADC52C8477295";
+		};
+		91ACF06BC9B9AA39DCCE73F6 = {
+			isa = "PBXContainerItemProxy";
+			containerPortal = "8DDCEBB05E18D561D35DBA33";
+			proxyType = 1;
+			remoteGlobalIDString = "C9547126D65599C341465643";
+			remoteInfo = "VZHostCompat";
+		};
+		8EB35AB83DE306FA3C19E33B = {
+			isa = "PBXTargetDependency";
+			target = "C9547126D65599C341465643";
+			targetProxy = "91ACF06BC9B9AA39DCCE73F6";
+		};
+		0C8923C64D45C4D405B856BF = {
+			isa = "PBXContainerItemProxy";
+			containerPortal = "8DDCEBB05E18D561D35DBA33";
+			proxyType = 1;
+			remoteGlobalIDString = "6615A4FC96FAA61B593FABAA";
+			remoteInfo = "InstallationCompat";
+		};
+		D0331572923818F0B14ED593 = {
+			isa = "PBXTargetDependency";
+			target = "6615A4FC96FAA61B593FABAA";
+			targetProxy = "0C8923C64D45C4D405B856BF";
+		};
+		C3A7629685EE3B42544F73F2 = {
+			isa = "PBXContainerItemProxy";
+			containerPortal = "8DDCEBB05E18D561D35DBA33";
+			proxyType = 1;
+			remoteGlobalIDString = "9810C2005C353EE3F0D204CC";
+			remoteInfo = "LaunchServicesCompat";
+		};
+		24B69AA0B118F79BB02ACA47 = {
+			isa = "PBXTargetDependency";
+			target = "9810C2005C353EE3F0D204CC";
+			targetProxy = "C3A7629685EE3B42544F73F2";
+		};
+		67EC43C35304DF759929B8D5 = {
+			isa = "PBXContainerItemProxy";
+			containerPortal = "8DDCEBB05E18D561D35DBA33";
+			proxyType = 1;
+			remoteGlobalIDString = "7A9B7B76140C36164DD98814";
+			remoteInfo = "MetalCompat";
+		};
+		9C3524D5F1FA0B153B354A3B = {
+			isa = "PBXTargetDependency";
+			target = "7A9B7B76140C36164DD98814";
+			targetProxy = "67EC43C35304DF759929B8D5";
+		};
+		EFC88E83FE3AD80DD1F1EEEA = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "VirtualMac";
+				ARCHS = "arm64";
+				SKIP_INSTALL = "NO";
+				OTHER_LDFLAGS = ("-Wl,-export_dynamic", "-Wl,-undefined,dynamic_lookup");
+				INFOPLIST_FILE = "VirtualMac/vz/host/VirtualMac-Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.mac.virtual";
+			};
+			name = "Debug";
+		};
+		884791D286B7A3591707B490 = {
+			isa = "XCBuildConfiguration";
+			buildSettings = {
+				PRODUCT_NAME = "VirtualMac";
+				ARCHS = "arm64";
+				SKIP_INSTALL = "NO";
+				OTHER_LDFLAGS = ("-Wl,-export_dynamic", "-Wl,-undefined,dynamic_lookup");
+				INFOPLIST_FILE = "VirtualMac/vz/host/VirtualMac-Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.mac.virtual";
+			};
+			name = "Release";
+		};
+		4B820519D88E4B251AD58974 = {
+			isa = "XCConfigurationList";
+			buildConfigurations = ("EFC88E83FE3AD80DD1F1EEEA", "884791D286B7A3591707B490");
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Release";
+		};
+		900FAA846A1667202DB42FA5 = {
+			isa = "PBXNativeTarget";
+			name = "VirtualMac";
+			productName = "VirtualMac";
+			productType = "com.apple.product-type.application";
+			productReference = "000465817B5325A135DF3634";
+			buildConfigurationList = "4B820519D88E4B251AD58974";
+			buildPhases = ("8780EB96630E5CF278A534E5", "8DA6CFAA4CB73F6C9E89CE4B", "DAFE4E21ABE122FD904C813C", "1AA6B06C2DDA2375B2989820", "2D6282B450C7B2CA7656D975", "63D86939E6CF5FBCBDBF6026", "B6CB6A38C7474D6B4022042E", "DD9A2D907D01D723ED9388F7", "8F304F9C7C2817E0E4AC4C08", "FE94594D0CB3DCE41E22764E", "C438A24590BA6507E52DA5A0", "DB020B4EB719251D9F7E5840", "792217DACF7893F15F356EF2", "40090FB4896704DE06607A96", "E3797C6FCD31BB922F147805", "7C264F9A942EDC46B25D5687");
+			buildRules = ();
+			dependencies = ("F4DD33897A5DDE48D5542DB8", "60E5679E0CCBCB0798E6C0F9", "135035B5E87367C4FA82A0A2", "8EB35AB83DE306FA3C19E33B", "D0331572923818F0B14ED593", "24B69AA0B118F79BB02ACA47", "9C3524D5F1FA0B153B354A3B");
+		};
+		09C58B7302EDA1DA079F4969 = {
+			isa = "PBXGroup";
+			name = "Products";
+			children = ("000465817B5325A135DF3634", "5AFAA21E85B55847D941BC32", "ED760F43A30DE51275779B94", "ADEAF84AACD93B077A4D0083", "954AAE37094EF1A33C14F3C4", "0DD9460A10BFDF1D41B006F0", "03699B7233C5AF7B09011E1E", "3783982AEA6441A16DA89DA3");
+			sourceTree = "<group>";
+		};
+		A2CA9FB7FC3EBFA7BA82A0B5 = {
+			isa = "PBXGroup";
+			name = "Sources and Resources";
+			children = ("420D2256E3924791E6568EB7", "23B9B5C777FB9BB2DCD95A15", "F31FA82DC97F8B0D6FBB24F3", "F7BCF0D2267EF57FEC2F4689", "4329416C865EBAF67F8D55D9", "60BFAAA1B4C3070221642832", "E50023754BA005E6309258A8", "2B62A857F8F92E977E26EE22", "46E2C3CDB23BAE20DC9DB3C8", "AB0D0B7F68916294727FA977", "0C3C99A3C210DF073D169E67", "C9AB6B3CEB7B02E960CDFE3E", "EEF3FE03ACE981C5C57E9EA8", "DE166939CA4B66CD79A93A02", "359A1E37F527AF41FD375A2A", "02367DC4C6A1067B4ACC83B6", "01160D082714CFF0305E94F6", "E0760079D443980F9D302C07", "EC18BCA0D62C0277CE063E0D", "711A2E87744F3B3F1BF44915", "D3C75CBB28E39BC35DA8AFCA", "A6865D07123BBF977214A947", "457D95846990739DBA16E250", "CC9D03312C1B367C2A25224E", "2DA222D44A19367FF4BB6AB6", "1E46DE0062FE33FC49E26AEC", "B471E44C8E4BA499837E80F8", "976B5D2240357CAB79A31886", "0F3AA679597615BDE4FBD9E5", "EAF33F2CD2EA794231C9D1C1", "4A64D6E0CD4733222C4D8BF4", "04D38A169F163E3D2908F255", "96CC14D073F6E772C743855D", "9B09714D407F936B5A5AE9A1", "3AFEC8E0978A8776DC213ADF", "DE078E32D46674BC3CC80FD4", "D900791C3E6C1C19D025401A", "51FB6C33AA1DA69F8F717E6E", "864EA71ED712CEE84F3602BE", "F887A3B0B08CF676B3821155", "3BA377F3455FC690A73C480F", "1844C9DB2FCE6BB5CD85461D", "6A546AED6AE700FA998D6157", "B6CEE5EE9680645D1FEA45AB", "2CFA583E63201DF98173B1C5", "56372A56330FEB8E44343443", "8A6740151D03916641289F48", "8B9A1AFA0374EE446527F21C", "F8694BCAFEAF4FB621B6AB58", "49449671E2841F55E886D322", "F4640E69ADEBBD13338099E8", "90B7556F507FB86314E12DA6", "52FAE033982E19FE00BEC718", "00265F1AE51FE87B4153DD39", "35D65DC693DFEAA2467B9C59", "2DBCA20EDF42FE4C29E490A4", "90AA714D8EE47C86B6C85779", "E7170FD162B26C5F5420C48A", "2CA59CD855EA83CF98437176", "DA4A9FC1A8E21CB2E83E9C13", "DD7D86DBF019F770C8F91AF9", "B01AB95380800EDBE3F66F74", "F7FACD1DD86061C01DDF84C7", "139A8C8A6E563917670F120D", "32A9354F1EC2042CC689ADAF", "9DAEE59A213C4CAB95676012", "DC8ED1484AD4F8886FD99768", "19C62DFC9C6A3DECCBF3F079", "FE59AC39752A0DA8DF1245DE", "7F6707CD7466194BCA467563", "140FBDC21E3F466B0B025249", "62842AC58513D024CBED91D7", "6469D93F3C673F895C15936E", "888F33C61C7000F5323D3801", "585EDC220340EDC635F925EE", "C5B06B13981ADBF497433255", "220C429726B16E9EADDD8ED9", "192F7DD6BEEFA484ADECCA59", "A2ACF9C3AFB2074F5F48B939", "E1A796C665CB873D2AEBEF6E", "A2CC732242C551B6E91B5AF8", "4127091937C04872C44EA7BC", "61C4FB72457EAE27BB8B2D8B", "0CAE0DB61AFB725F04DBB735", "31E3470090A9050FCDEB5DA8", "4E29D84F3A08207094EFE465", "1D56CA96E7038E1F3E17F269", "61A32AA580E9AC19C8F7D3F4", "F92E757E7E4B25F461B77E11", "5075D2F7EC98C8591F709D63", "DC272A831C23FCDCCCF98E36", "16B5A9B6404EC77B7D40F56C", "B079C001D4F50E0F1B93450D", "B6C3135409A2A3DDF7972B85", "507826EA1CDB7B1388F87E9D", "D7AD6AA579A07F4DCE25ED35", "EC53EB71184A4CC9C082E558", "8F5DABB911724B7D50469B2F", "7D9CBE7931C531DA352646E4", "341D4D6F94CA2F4E33C416BD", "B2AE4B845C1EF15DF2A74C5D", "33AE51859234851F5C0E42D7", "DD8E0DC72CBB8D4E1C003021", "DA34D1598BE5364A4AADBB50", "E3F0238BB10834480D6EF797", "9923A66D173E6527C5D1D64D", "203A6A2B3BC47D684F3400C1", "4917FD2EC879BE86DA7E87B4", "CA6667828720819AF00F3649", "D3A34A3E47E19D391F2B8479", "0CEA682260E2781300CE7096", "4CA6CC65876C524E53EA7B46", "76CDDCD2A9076C49370D6F96", "C0EC2C3162E6F6FD9AD2E99D", "A344C82EF69A9688965B7710", "496C83D29021F2E1A2E0E185", "6609A809554DB16EB7F5A879", "FE38AE14D6533747444B5F0C", "CCBA11D2BF63808F8F10697B", "279E465BBA4AC2ADAA22FEC9", "C55089CA374D1E99CB157521", "0DB606BB651CAD6F9A8EBB09", "3F70EF6DC06FA11E05294717", "9380729A8363F1E6B183D48F", "91AB7AA8BD6D776A84E8D5D6", "DFB8DDBD35BF54F15A9FE9DF", "E05D0A25645F28ED7597CF7A", "AE438DED49E3AE8C568968C3", "45E6E4C80BA9C467D4F5E884", "3FE1D3082B961C2CF657A103", "F072FC77C3EDCFBB78342299", "49B1E4D66521A1E462552099", "7C96FCFAA0E97F7B251998C3", "E4A153E81D64062F89B2D97A", "AB3B48AF166E5D92C6812E28", "8E86F763DD6849255692AD8E", "C44304B81F3407138F6FD7CF", "63FB7CBBF02A155A8490E0C0", "0BF4A90885644E04528101A2", "23B8CF560A7D3CE8E13B6C79", "AD0CB470366F59E831F335CA", "9A2BA58DAB1915329A71B91C", "FB4E4EA8C22F0ED53586D9E5", "811EDD7BFBA460ED33A45B84", "4A4F760FEB84E2D573FFE3BF", "8DEDA3241DA7DE5FF5FCCE00", "FC9672263E02D3DDE9AAA257", "5DD763AA0AD40F73D9689BFF", "71472B0DDA4BE58D89C9DB88");
+			sourceTree = "<group>";
+		};
+		4BD4FBD0FA9B46F89162A08A = {
+			isa = "PBXGroup";
+			name = "Frameworks";
+			children = ("866873C28F59E5645258A881", "C08DACE08DB79A2402F6AF5F", "95B3809FB6701C7B7D1BFBEC", "94C8C3216CD5CC1429BC359D", "AB2CBF563FE07DE888AC78D7", "5F90CECED0075107B5891690", "BF63F483C5B806A8088B2895", "365A98A7B66AE3319C869AF9", "DABFF6CF51C112E00971E60F", "67AE92F86A9E89B13D6FCA90", "24209FA645D4BA61AD79F3D1");
+			sourceTree = "<group>";
+		};
+		4141954B3173506C87636C15 = {
+			isa = "PBXGroup";
+			name = "VirtualMac";
+			children = ("A2CA9FB7FC3EBFA7BA82A0B5", "4BD4FBD0FA9B46F89162A08A", "09C58B7302EDA1DA079F4969");
+			sourceTree = "<group>";
+		};
+		8DDCEBB05E18D561D35DBA33 = {
+			isa = "PBXProject";
+			buildConfigurationList = "C379475AD854BAD1A9820E4D";
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "en";
+			knownRegions = ("cs", "da", "de", "el", "en", "es", "es_419", "es_US", "fi", "fr", "fr_CA", "he", "hi", "hr", "hu", "id", "it", "ja", "ko", "ms", "nl", "no", "pl", "pt", "pt_PT", "ro", "ru", "sk", "sl", "sv", "th", "tr", "uk", "vi", "zh_CN", "zh_HK", "zh_TW");
+			hasScannedForEncodings = 0;
+			mainGroup = "4141954B3173506C87636C15";
+			productRefGroup = "09C58B7302EDA1DA079F4969";
+			projectDirPath = "";
+			projectRoot = "";
+			targets = ("900FAA846A1667202DB42FA5", "8A8CB9114787CFEA031239F7", "BF43BA083A434ABB3433E046", "D610F55F64AC3BACB9FEEEC5", "C9547126D65599C341465643", "6615A4FC96FAA61B593FABAA", "9810C2005C353EE3F0D204CC", "7A9B7B76140C36164DD98814");
+		};
+	};
+	rootObject = "8DDCEBB05E18D561D35DBA33";
+}

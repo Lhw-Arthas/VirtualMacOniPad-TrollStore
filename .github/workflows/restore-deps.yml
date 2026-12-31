@@ -1,0 +1,34 @@
+{
+  "name": "Restore dependency and source checks",
+  "on": {"workflow_dispatch": {}, "workflow_call": {}},
+  "permissions": {"contents": "read"},
+  "jobs": {
+    "restore-inputs": {
+      "runs-on": "macos-26",
+      "timeout-minutes": 15,
+      "steps": [
+        {
+          "name": "Check out VirtualMac",
+          "uses": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "with": {"persist-credentials": false}
+        },
+        {
+          "name": "Fetch the pinned restore sources",
+          "uses": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "with": {
+            "repository": "Leviidev/Henge",
+            "ref": "86c81d05745541f23ee6d1bc8c253d2c689aa5ba",
+            "path": "build/henge",
+            "persist-credentials": false,
+            "sparse-checkout": "third_party/usbmuxd\nthird_party/libplist\nthird_party/libimobiledevice-glue"
+          }
+        },
+        {
+          "name": "Verify source locks and static restore contracts",
+          "shell": "bash",
+          "run": "set -euo pipefail\npython3 VirtualMac/scripts/restore-deps.py --check --henge build/henge\npython3 VirtualMac/scripts/generate-xcode-project.py --check\npython3 VirtualMac/scripts/validate-standalone.py\npython3 VirtualMac/scripts/validate-localizations.py\nbash -n VirtualMac/scripts/analyze-device-support.sh\nbash -n VirtualMac/scripts/build-ipad-installation.sh"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,275 @@
+// Private restore lifecycle. The UIKit pipe owns this supervisor, which
+// owns the mux socketpair and install-macos' separate process group.
+#include "restore_supervisor.h"
+#include "../host/usb_restore_bridge.h"
+#include <poll.h>
+#include <signal.h>
+#include <spawn.h>
+#include <stdbool.h>
+#include <sys/file.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <sys/wait.h>
+#include <time.h>
+
+extern char **environ;
+static volatile sig_atomic_t stopping;
+
+static void stop_restore(int sig)
+{
+    stopping = 1;
+}
+
+static int remove_socket(int dir, const char *leaf)
+{
+    struct stat st;
+    if (fstatat(dir, leaf, &st, AT_SYMLINK_NOFOLLOW))
+        return errno == ENOENT ? 0 : errno;
+    if (!S_ISSOCK(st.st_mode) || st.st_uid != geteuid())
+        return EPERM;
+    return unlinkat(dir, leaf, 0) ? errno : 0;
+}
+
+static int clear_sockets(int dir)
+{
+    int mux = remove_socket(dir, VZ_MUX_SOCKET);
+    int usb = remove_socket(dir, VZ_USB_SOCKET);
+    return mux ? mux : usb;
+}
+
+static int start_mux(pid_t *child, int *control)
+{
+    char path[PATH_MAX];
+    int error = VZChildPath(path, sizeof(path), "VZ_RUNTIME_ROOT", VZ_MUX_TOOL_RELATIVE);
+    if (error)
+        return error;
+    struct stat info;
+    if (lstat(path, &info) || !S_ISREG(info.st_mode))
+        return ENOENT;
+    int pair[2];
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair))
+        return errno;
+    if (fcntl(pair[0], F_SETFD, FD_CLOEXEC) < 0 ||
+        fcntl(pair[1], F_SETFD, FD_CLOEXEC) < 0)
+        error = errno;
+    posix_spawn_file_actions_t actions;
+    if (!error && !(error = posix_spawn_file_actions_init(&actions))) {
+        error = posix_spawn_file_actions_adddup2(&actions, pair[1], STDIN_FILENO);
+        char *args[] = {path, NULL};
+        if (!error)
+            error = posix_spawn(child, path, &actions, NULL, args, environ);
+        posix_spawn_file_actions_destroy(&actions);
+    }
+    close(pair[1]);
+    if (error)
+        close(pair[0]);
+    else
+        *control = pair[0];
+    return error;
+}
+
+static int start_installer(pid_t *child, const char *tool, char **args)
+{
+    posix_spawnattr_t attributes;
+    int error = posix_spawnattr_init(&attributes);
+    if (error)
+        return error;
+    error = posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETPGROUP);
+    if (!error)
+        error = posix_spawnattr_setpgroup(&attributes, 0);
+    if (!error)
+        error = posix_spawn(child, tool, NULL, &attributes, args, environ);
+    posix_spawnattr_destroy(&attributes);
+    return error;
+}
+
+static int check_control(int mux, int timeout, bool starting)
+{
+    struct pollfd fds[] = {{STDIN_FILENO, POLLIN, 0}, {mux, POLLIN, 0}};
+    int n = poll(fds, 2, timeout);
+    if (stopping || fds[0].revents)
+        return ECANCELED;
+    if (n < 0 && errno != EINTR)
+        return errno;
+    if (n <= 0)
+        return starting ? EAGAIN : 0;
+    if (starting && fds[1].revents == POLLIN) {
+        char ready;
+        if (read(mux, &ready, 1) == 1 && ready == 'R')
+            return 0;
+    }
+    return EPIPE;
+}
+
+// Exercise the actual public socket, plist parser and persistent BUID
+// before starting the installer. The local wire header is little-endian.
+static int probe_mux(int control, uint64_t deadline)
+{
+    struct sockaddr_un address = { .sun_family = AF_UNIX };
+    int error = VZChildPath(address.sun_path, sizeof(address.sun_path),
+                            "VZ_RUN_ROOT", VZ_MUX_SOCKET);
+    if (error)
+        return error;
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0)
+        return errno;
+    static const char xml[] = "<?xml version=\"1.0\"?>"
+        "<plist version=\"1.0\"><dict>"
+        "<key>MessageType</key><string>ReadBUID</string></dict></plist>";
+    uint32_t header[4] = {sizeof(header) + sizeof(xml) - 1, 1, 8, 1};
+    unsigned char request[sizeof(header) + sizeof(xml) - 1];
+    memcpy(request, header, sizeof(header));
+    memcpy(request + sizeof(header), xml, sizeof(xml) - 1);
+    int noPipe = 1;
+    if (setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noPipe, sizeof(noPipe)) ||
+        connect(fd, (struct sockaddr *)&address, sizeof(address)) ||
+        fcntl(fd, F_SETFL, O_NONBLOCK) < 0) {
+        error = errno;
+    } else if (write(fd, request, sizeof(request)) != sizeof(request)) {
+        error = EIO;
+    }
+    char response[4096];
+    size_t used = 0, need = sizeof(header);
+    while (!error && used < need) {
+        if (clock_gettime_nsec_np(CLOCK_MONOTONIC) >= deadline) {
+            error = ETIMEDOUT;
+            break;
+        }
+        ssize_t n = read(fd, response + used, need - used);
+        if (n < 0 && (errno == EAGAIN || errno == EINTR)) {
+            error = check_control(control, 10, false);
+            continue;
+        }
+        if (n <= 0) {
+            error = n ? errno : EPIPE;
+            break;
+        }
+        used += (size_t)n;
+        if (used == sizeof(header)) {
+            memcpy(header, response, sizeof(header));
+            need = header[0];
+            if (need <= sizeof(header) || need >= sizeof(response) ||
+                header[1] != 1 || header[2] != 8 || header[3] != 1)
+                error = EPROTO;
+        }
+    }
+    close(fd);
+    if (error)
+        return error;
+    response[used] = 0;
+    if (!strstr(response + sizeof(header), "<key>BUID</key>"))
+        return EPROTO;
+    return check_control(control, 0, false);
+}
+
+static int wait_ready(int control, int dir)
+{
+    uint64_t deadline = clock_gettime_nsec_np(CLOCK_MONOTONIC) + 5000000000ULL;
+    while (clock_gettime_nsec_np(CLOCK_MONOTONIC) < deadline) {
+        int error = check_control(control, 100, true);
+        if (error == EAGAIN)
+            continue;
+        if (error)
+            return error;
+        struct stat st;
+        if (fstatat(dir, VZ_MUX_SOCKET, &st, AT_SYMLINK_NOFOLLOW) ||
+            !S_ISSOCK(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 0077))
+            return EPERM;
+        return probe_mux(control, deadline);
+    }
+    return ETIMEDOUT;
+}
+
+static void terminate_child(pid_t pid, bool group)
+{
+    if (pid <= 0)
+        return;
+    pid_t target = group ? -pid : pid;
+    kill(target, SIGTERM);
+    for (unsigned i = 0; i < 10; ++i) {
+        pid_t done = waitpid(pid, NULL, WNOHANG);
+        if (done == pid || (done < 0 && errno == ECHILD)) {
+            if (group)
+                kill(target, SIGKILL);
+            return;
+        }
+        usleep(100000);
+    }
+    kill(target, SIGKILL);
+    while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) {}
+}
+
+static int run_session(int dir, const char *tool, char **args)
+{
+    pid_t mux = 0, installer = 0;
+    int control = -1;
+    int error = check_control(-1, 0, false);
+    if (!error)
+        error = start_mux(&mux, &control);
+    if (error)
+        return error;
+    unsetenv("VZ_PAIR_ROOT");
+    error = wait_ready(control, dir);
+    if (!error) {
+        printf("INSTALL_USBMUX_READY pid=%d\n", mux);
+        error = start_installer(&installer, tool, args);
+        if (error)
+            installer = 0;
+    }
+    if (!error)
+        printf("INSTALL_LAUNCHED pid=%d\n", installer);
+    while (!error) {
+        int status;
+        pid_t done = waitpid(installer, &status, WNOHANG);
+        if (done == installer) {
+            // Installation.xpc and the VMM inherit this private group.
+            kill(-installer, SIGKILL);
+            installer = 0;
+            if (!WIFEXITED(status) || WEXITSTATUS(status))
+                error = EIO;
+            break;
+        }
+        if (done < 0 && errno != EINTR) {
+            error = errno;
+            break;
+        }
+        error = check_control(control, 100, false);
+    }
+    terminate_child(installer, true);
+    close(control);
+    terminate_child(mux, false);
+    if (error)
+        fprintf(stderr, "INSTALL_RESTORE_STOPPED %s\n", strerror(error));
+    return error;
+}
+
+int supervise_restore(const char *tool, char **args)
+{
+    signal(SIGTERM, stop_restore);
+    signal(SIGINT, stop_restore);
+    signal(SIGHUP, stop_restore);
+    char path[sizeof(((struct sockaddr_un *)0)->sun_path)];
+    int error = VZUSBBridgePath(path, sizeof(path));
+    if (!error)
+        error = VZChildPath(path, sizeof(path), "VZ_RUN_ROOT", VZ_MUX_SOCKET);
+    if (error)
+        return error;
+    if (fcntl(STDIN_FILENO, F_SETFD, FD_CLOEXEC) < 0)
+        return errno;
+    int dir = open(getenv("VZ_RUN_ROOT"), O_DIRECTORY | O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (dir < 0)
+        return errno;
+    struct stat st;
+    if (fstat(dir, &st) || (st.st_mode & 0077))
+        error = EACCES;
+    else if (flock(dir, LOCK_EX | LOCK_NB))
+        error = errno;
+    else if (!(error = clear_sockets(dir))) {
+        error = run_session(dir, tool, args);
+        int cleanup = clear_sockets(dir);
+        if (!error)
+            error = cleanup;
+    }
+    close(dir);
+    return error;
+}

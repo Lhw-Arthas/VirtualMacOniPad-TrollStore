@@ -1,0 +1,8 @@
+# Preserve POSIX scripts and generated Xcode inputs on Windows checkouts.
+*.sh text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.pbxproj text eol=lf
+*.xcscheme text eol=lf
+VirtualMac/vendor/restore/** text eol=lf
+VirtualMac/vendor/restore/** text eol=lf
