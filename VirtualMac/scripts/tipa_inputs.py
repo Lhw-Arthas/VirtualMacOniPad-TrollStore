@@ -104,7 +104,9 @@ def release(plan, tree):
                 data = payload["PATCH"]["redirect"](data)
                 payload["AUDIT"]["verify"](payload["original_client"](data), row["sha256"], name)
                 print(f"{name}: private mux.sock route, restored SHA-256 {row['sha256']}")
-            write_new(dest, data, member.mode)
+            # The pinned 1.2.4 VMM ships as 0644. Both XPC processes must be executable.
+            mode = 0o755 if item.rule == "deb-xpc16" else member.mode
+            write_new(dest, data, mode)
 
 
 def guest(plan, tree):

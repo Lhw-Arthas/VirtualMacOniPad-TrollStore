@@ -2,6 +2,7 @@
 """Exercise TIPA selection and audit rules using in-memory metadata only."""
 from collections import Counter
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 import plistlib
 import runpy
@@ -10,7 +11,7 @@ import struct
 import tarfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import tipa_inputs as inputs
 import tipa_sign as signing
@@ -62,6 +63,49 @@ class ReleaseTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.select()
                 self.members[row.source] = item
+
+    def test_release_xpc_executable_modes(self):
+        # The 1.2.4 VMM lacks execute bits. MobileDevice also ends in .ipados16
+        # but is a library, and resources inside an XPC are not processes.
+        vmm = inputs.payload["VMM_BINARY"]
+        installation = "payload/Installation.xpc/Contents/MacOS/com.apple.Virtualization.Installation"
+        client = inputs.payload["CLIENT"]
+        modes = {vmm: 0o644, installation: 0o755, client: 0o644,
+                 "payload/Installation.xpc/Contents/Info.plist": 0o644,
+                 inputs.payload["HV_BINARY"]: 0o755}
+        selected = self.select()
+        members = {path: selected[path] for path in modes}
+        samples = {}
+        evidence = {}
+        for path, item in members.items():
+            item.mode = modes[path]
+            data = b"/var/run/usbmuxd\0" if path == client else path.encode()
+            samples[item.name] = data
+            evidence[PLAN[path].source] = {"sha256": sha256(data).hexdigest()}
+
+        data_tar = MagicMock()
+        archive = data_tar.return_value.__enter__.return_value
+        archive.extractfile.side_effect = lambda item: BytesIO(samples[item.name])
+        tree = Path("inputs")
+        with patch.dict(inputs.os.environ, DEB="fixture.deb"), \
+                patch.object(Path, "read_bytes", return_value=b""), \
+                patch.dict(inputs.payload["AUDIT"], data_tar=data_tar), \
+                patch.dict(inputs.payload, evidence=lambda: evidence), \
+                patch.object(inputs, "release_members", return_value=members), \
+                patch("builtins.print"), patch.object(inputs, "write_new") as write:
+            for original in (0o755, 0o644):
+                members[installation].mode = original
+                write.reset_mock()
+                inputs.release(PLAN, tree)
+                self.assertEqual(write.call_count, len(members))
+                for dest, data, mode in (call.args for call in write.call_args_list):
+                    path = dest.relative_to(tree).as_posix()
+                    with self.subTest(path=path, installation_mode=oct(original)):
+                        if path in (vmm, installation):
+                            self.assertEqual(data, samples[members[path].name])
+                            self.assertEqual(mode, 0o755)
+                        else:
+                            self.assertEqual(mode, modes[path])
 
     def test_duplicate_with_and_without_dot_prefix(self):
         row = next(row for row in RELEASE.values() if row.rule == "deb-reroute16")
