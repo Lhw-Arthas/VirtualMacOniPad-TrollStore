@@ -42,6 +42,15 @@ def standalone_host_entitlements():
 
 
 RESTORE = runpy.run_path(str(ROOT / "VirtualMac/scripts/restore-deps.py"))
+# MobileDevice loads these siblings of its framework in Installation.xpc.
+# Only three of the adapters also forward symbols to an iOS framework.
+RESTORE_ADAPTERS = {
+    "CoreServicesCompat": ("coreservices_compat.c", None),
+    "CoreUtilsCompat": ("coreutils_compat.c", "CoreUtils-iOS.tbd"),
+    "CrashReporterCompat": ("crashreporter_compat.c", None),
+    "DiskImagesCompat": ("diskimages_compat.c", "DiskImages-iOS.tbd"),
+    "SecurityCompat": ("security_compat.c", "Security-iOS.tbd"),
+}
 TARGETS = {
     APP: ("application", """
         NSViewShim.m VZAppSettings.m VZRuntimePaths.m VZPersonaSpawn.c
@@ -67,13 +76,22 @@ TARGETS = {
                              ["-Wl,-undefined,dynamic_lookup", "-Wl,-reexport_framework,CoreServices"]),
     "MetalCompat": ("library.dynamic", "native_bc_texture_support.m metalshim.m",
                     "Foundation", ["-Wl,-reexport_framework,Metal"]),
+    **{name: ("library.dynamic", source, "",
+              [f"-Wl,-reexport_library,$(SRCROOT)/{HOST}/{stub}"] if stub else [])
+       for name, (source, stub) in RESTORE_ADAPTERS.items()},
 }
 COPY = {
     "": ["VZHostCompat"],
     "Install": ["install-launcher", "install-macos", "install-usbmuxd", "VZHostCompat"],
     "payload/Frameworks": ["LaunchServicesCompat", "MetalCompat"],
-    "payload/Installation.xpc/Contents/Frameworks": ["InstallationCompat"],
+    "payload/Installation.xpc/Contents/Frameworks": ["InstallationCompat", *RESTORE_ADAPTERS],
 }
+# Pinned deb-icon inputs have their final names. Copy them verbatim, without
+# using the legacy sips step or processing them as an asset catalog.
+APP_ICONS = (
+    "AppIcon1024x1024.png", "AppIcon60x60@2x.png", "AppIcon60x60@3x.png",
+    "AppIcon76x76@2x.png", "AppIcon83.5x83.5@2x.png",
+)
 PRODUCTS = {"application": ("wrapper.application", ".app"),
             "library.dynamic": ("compiled.mach-o.dylib", ".dylib"),
             "tool": ("compiled.mach-o.executable", "")}
@@ -142,6 +160,9 @@ def build_project():
         file(header)
     file(HOST + "/VirtualMac-Info.plist")
     file(HOST + "/DiskArbitration-iOS.tbd")
+    for _, stub in RESTORE_ADAPTERS.values():
+        if stub:
+            file(f"{HOST}/{stub}")
     for path in ("app.entitlements", HOST + "/VirtualMac.entitlements", *PROCESS_ENTITLEMENTS.values()):
         file(path, "text.plist.entitlements")
     regions = sorted(f.stem for f in (ROOT / "VirtualMac/resources/Localizations").glob("*.lproj"))
@@ -178,6 +199,9 @@ def build_project():
             settings.update(INFOPLIST_FILE=HOST + "/VirtualMac-Info.plist",
                             PRODUCT_BUNDLE_IDENTIFIER="com.mac.virtual")
             phases.append(phase("Resources", "resources", resources))
+            phases.append(phase("CopyFiles", "assets/AppIcons",
+                [file("VirtualMac/assets/AppIcons/" + icon) for icon in APP_ICONS],
+                name="Copy app icons", dstSubfolderSpec=1, dstPath=""))
             for folder in ("installers", "wallpapers", "developers"):
                 directory = ROOT / "VirtualMac/assets" / folder
                 members = [file(p.relative_to(ROOT).as_posix()) for p in sorted(directory.iterdir(), key=lambda item: item.name)

@@ -1,0 +1,55 @@
+{
+  "name": "VirtualMac unsigned compile check",
+  "on": {"workflow_dispatch": {}},
+  "permissions": {"contents": "read"},
+  "jobs": {
+    "static-checks": {
+      "uses": "./.github/workflows/restore-deps.yml"
+    },
+    "compile": {
+      "needs": "static-checks",
+      "runs-on": "macos-26",
+      "timeout-minutes": 40,
+      "steps": [
+        {
+          "name": "Check out VirtualMac",
+          "uses": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "with": {"persist-credentials": false}
+        },
+        {
+          "name": "Record runner, SDKs and toolchain",
+          "shell": "bash",
+          "run": "set -euo pipefail\nmkdir -p \"$RUNNER_TEMP/compile-check\"\nbash VirtualMac/scripts/ci-toolchain.sh 2>&1 | tee \"$RUNNER_TEMP/compile-check/toolchain.log\""
+        },
+        {
+          "name": "Check the input plan and synthetic fixtures",
+          "shell": "bash",
+          "run": "set -euo pipefail\npython3 -B -X utf8 VirtualMac/scripts/validate-payload.py\npython3 -B -X utf8 VirtualMac/scripts/test-payload.py -v"
+        },
+        {
+          "name": "Build the shared VirtualMac scheme without signing",
+          "shell": "bash",
+          "timeout-minutes": 25,
+          "run": "set -euo pipefail\nxcodebuild -project VirtualMac.xcodeproj -scheme VirtualMac -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath \"$RUNNER_TEMP/DerivedData\" -resultBundlePath \"$RUNNER_TEMP/compile-check/VirtualMac.xcresult\" CODE_SIGNING_ALLOWED=NO build 2>&1 | tee \"$RUNNER_TEMP/compile-check/xcodebuild.log\""
+        },
+        {
+          "name": "Check the 13 built targets",
+          "shell": "bash",
+          "run": "set -euo pipefail\npython3 -B -X utf8 VirtualMac/scripts/validate-compile-check.py --products \"$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos\" 2>&1 | tee \"$RUNNER_TEMP/compile-check/products.log\""
+        },
+        {
+          "name": "Keep diagnostics even when the build fails",
+          "if": "always()",
+          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "with": {
+            "name": "unsigned-compile-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "${{ runner.temp }}/compile-check",
+            "include-hidden-files": true,
+            "if-no-files-found": "warn",
+            "retention-days": 7
+          }
+        }
+      ]
+    }
+  }
+}

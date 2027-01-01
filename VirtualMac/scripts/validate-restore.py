@@ -15,31 +15,47 @@ def require(ok, msg):
         raise ValueError(msg)
 
 
-def check_workflow(restore):
+def load_workflow(name):
     # The workflow uses the JSON subset of YAML 1.2. Reject duplicate keys too.
     def unique(pairs):
         result = dict(pairs)
         require(len(result) == len(pairs), "duplicate workflow key")
         return result
 
-    path = ROOT / ".github/workflows/restore-deps.yml"
-    workflow = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
+    path = ROOT / ".github/workflows" / name
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
+
+
+def check_workflow(restore):
+    workflow = load_workflow("restore-deps.yml")
     require(workflow["permissions"] == {"contents": "read"} and
             set(workflow["on"]) == {"workflow_dispatch", "workflow_call"}, "unexpected workflow access")
+    require(set(workflow["jobs"]) == {"restore-inputs"}, "unexpected restore job")
     job = workflow["jobs"]["restore-inputs"]
-    require(job["runs-on"] == "macos-26", "restore runner mismatch")
+    require(job["runs-on"] == "macos-26" and set(job) == {"runs-on", "timeout-minutes", "steps"},
+            "unexpected restore job settings")
     project, upstream, audit = job["steps"]
+    require(project["with"] == {"persist-credentials": False}, "unexpected project checkout")
+    require(set(audit) == {"name", "shell", "run"} and audit["shell"] == "bash",
+            "unexpected restore check step")
     for step in [project, upstream]:
-        require(re.fullmatch("actions/checkout@[a-f0-9]{40}", step["uses"]) and
+        require(set(step) == {"name", "uses", "with"} and
+                re.fullmatch("actions/checkout@[a-f0-9]{40}", step["uses"]) and
                 step["with"]["persist-credentials"] is False, "unlocked checkout")
     fetch = upstream["with"]
     require(fetch["repository"] == "Leviidev/Henge" and fetch["ref"] == restore["HENGE"] and
             fetch["path"] == "build/henge", "Henge checkout mismatch")
     folders = {"third_party/" + key.split("/")[0] for key in restore["LOCK"]}
     require(set(fetch["sparse-checkout"].splitlines()) == folders, "sparse-checkout mismatch")
-    for cmd in ["restore-deps.py --check --henge build/henge", "generate-xcode-project.py --check",
-                "validate-standalone.py", "validate-localizations.py"]:
-        require("python3 VirtualMac/scripts/" + cmd in audit["run"].splitlines(), f"CI missing {cmd}")
+    require(audit["run"].splitlines() == [
+        "set -euo pipefail",
+        "python3 VirtualMac/scripts/restore-deps.py --check --henge build/henge",
+        "python3 VirtualMac/scripts/generate-xcode-project.py --check",
+        "python3 VirtualMac/scripts/validate-standalone.py",
+        "python3 VirtualMac/scripts/validate-localizations.py",
+        "bash -n VirtualMac/scripts/analyze-device-support.sh",
+        "bash -n VirtualMac/scripts/build-ipad-installation.sh",
+    ], "unexpected restore checks or error handling")
     for script in re.findall(r"VirtualMac/scripts/[\w.-]+", audit["run"]):
         require((ROOT / script).is_file(), f"unknown workflow input {script}")
 

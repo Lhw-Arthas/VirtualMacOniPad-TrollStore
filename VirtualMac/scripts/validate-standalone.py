@@ -98,12 +98,17 @@ def check_source(path, seen, includes=()):
         require(not re.search(forbidden, source), f"non-bundled dependency in {path}")
 
 
-def main():
+def checked_project(generator):
     pbx = load_project(PROJECT / "project.pbxproj")
+    require(pbx == generator["build_project"](), "regenerate project.pbxproj")
+    return pbx
+
+
+def main():
     generator = runpy.run_path(str(BASE / "scripts/generate-xcode-project.py"))
     restore = generator["RESTORE"]
     restore["verify"]()
-    require(pbx == generator["build_project"](), "regenerate project.pbxproj")
+    pbx = checked_project(generator)
     objects = pbx["objects"]
     reached = set()
 
@@ -127,12 +132,8 @@ def main():
     require(reached == set(objects), f"orphan objects {set(objects) - reached}")
     project = objects[pbx["rootObject"]]
     targets = {objects[t]["name"]: objects[t] for t in project["targets"]}
-    scheme = ET.parse(PROJECT / "xcshareddata/xcschemes/VirtualMac.xcscheme")
-    blueprint = scheme.find(".//BuildableReference").attrib["BlueprintIdentifier"]
-    app = targets["VirtualMac"]
-    require(objects[blueprint] == app, "invalid scheme target")
-    require({objects[objects[d]["target"]]["name"] for d in app["dependencies"]} ==
-            set(targets) - {"VirtualMac"}, "missing app dependencies")
+    compile_check = runpy.run_path(str(BASE / "scripts/validate-compile-check.py"))
+    compile_check["check_compile"](pbx)
     seen, copied, sources = set(), set(), {}
     for name, target in targets.items():
         sources[name] = set()
@@ -204,6 +205,8 @@ def main():
     runtime = runpy.run_path(str(BASE / "scripts/validate-runtime.py"))
     runtime["check_profiles"](generator, objects, project, targets, copied)
     runtime["check_memory"]()
+    payload = runpy.run_path(str(BASE / "scripts/validate-payload.py"))
+    payload["check_plan"](generator, pbx)
     print(f"standalone static audit passed: {len(objects)} objects, {len(targets)} targets, "
           f"{len(seen)} source/header paths, {len(copied)} copy destinations")
 
