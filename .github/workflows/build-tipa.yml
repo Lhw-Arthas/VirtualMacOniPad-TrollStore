@@ -1,0 +1,193 @@
+{
+  "name": "Build VirtualMac 16GB TIPA",
+  "on": {
+    "workflow_dispatch": {}
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "jobs": {
+    "build-tipa": {
+      "runs-on": "macos-26",
+      "timeout-minutes": 100,
+      "steps": [
+        {
+          "name": "Initialize isolated build paths and diagnostics",
+          "id": "init",
+          "shell": "bash",
+          "run": "set -euo pipefail\nstart=$(date +%s)\nLOGS=\"$RUNNER_TEMP/tipa-diagnostics\"\nwork=\"$RUNNER_TEMP/tipa\"\nmkdir \"$LOGS\"\nprintf 'Commit %s\\nRun %s attempt %s\\nRunner %s %s\\nImage %s %s\\nStart %s\\n' \"$GITHUB_SHA\" \"$GITHUB_RUN_ID\" \"$GITHUB_RUN_ATTEMPT\" \"$RUNNER_OS\" \"$RUNNER_ARCH\" \"${ImageOS:-unknown}\" \"${ImageVersion:-unknown}\" \"$(date -u +%FT%TZ)\" | tee \"$LOGS/run.log\"\nprintf 'init\\t%s\\tstart\\n' \"$start\" > \"$LOGS/stages.tsv\"\nmkdir -p \"$work/upstream\" \"$work/output\"\ncat >> \"$GITHUB_ENV\" <<PATHS\nLOGS=$LOGS\nDEB=$work/upstream/VirtualMac_1.2.4.deb\nSOURCE_PLIST=$work/upstream/VMM-Info.plist\nVZ_BUILD_ROOT=$work/guest-build\nGUEST=$work/guest-build/guest-tools/VirtualMacGuestTools.tar.gz\nDERIVED=$work/DerivedData\nPRODUCTS=$work/DerivedData/Build/Products/Release-iphoneos\nTREE=$work/inputs\nAPP=$work/bundle/Payload/VirtualMac.app\nMOBILE=payload/Installation.xpc/Contents/Frameworks/MobileDevice.framework/Versions/A/MobileDevice\nTIPA=$work/output/VirtualMac-16GB.tipa\nPATHS\nend=$(date +%s)\nprintf 'init\\t%s\\tend\\t%s\\t0\\ncheckout\\t%s\\tstart\\n' \"$end\" \"$((end-start))\" \"$end\" >> \"$LOGS/stages.tsv\""
+        },
+        {
+          "name": "Check out VirtualMac",
+          "id": "checkout",
+          "uses": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "with": {
+            "persist-credentials": false
+          }
+        },
+        {
+          "name": "Record checkout outcome and elapsed time",
+          "id": "checkout_time",
+          "if": "always() && steps.checkout.outcome != 'skipped'",
+          "env": {
+            "RESULT": "${{ steps.checkout.outcome }}"
+          },
+          "shell": "bash",
+          "run": "set -euo pipefail\nfile=\"$RUNNER_TEMP/tipa-diagnostics/stages.tsv\"\nstart=$(awk -F '\\t' '$1 == \"checkout\" && $3 == \"start\" {print $2}' \"$file\")\nend=$(date +%s)\nprintf 'checkout\\t%s\\tend\\t%s\\t%s\\n' \"$end\" \"$((end-start))\" \"$RESULT\" >> \"$file\"\nprintf 'henge\\t%s\\tstart\\n' \"$end\" >> \"$file\""
+        },
+        {
+          "name": "Check out the locked Henge source subset",
+          "id": "henge",
+          "uses": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "with": {
+            "repository": "Leviidev/Henge",
+            "ref": "86c81d05745541f23ee6d1bc8c253d2c689aa5ba",
+            "path": "build/henge",
+            "persist-credentials": false,
+            "sparse-checkout": "third_party/usbmuxd\nthird_party/libplist\nthird_party/libimobiledevice-glue"
+          }
+        },
+        {
+          "name": "Record henge outcome and elapsed time",
+          "id": "henge_time",
+          "if": "always() && steps.henge.outcome != 'skipped'",
+          "env": {
+            "RESULT": "${{ steps.henge.outcome }}"
+          },
+          "shell": "bash",
+          "run": "set -euo pipefail\nfile=\"$RUNNER_TEMP/tipa-diagnostics/stages.tsv\"\nstart=$(awk -F '\\t' '$1 == \"henge\" && $3 == \"start\" {print $2}' \"$file\")\nend=$(date +%s)\nprintf 'henge\\t%s\\tend\\t%s\\t%s\\n' \"$end\" \"$((end-start))\" \"$RESULT\" >> \"$file\""
+        },
+        {
+          "name": "Verify dependency locks, project, standalone contracts and languages",
+          "id": "dependencies",
+          "shell": "bash",
+          "run": "set -euo pipefail\nbash VirtualMac/scripts/tipa-stage.sh dependencies <<'STAGE'\npython3 -B -X utf8 VirtualMac/scripts/restore-deps.py --check --henge build/henge\npython3 -B -X utf8 VirtualMac/scripts/generate-xcode-project.py --check\npython3 -B -X utf8 VirtualMac/scripts/validate-standalone.py\npython3 -B -X utf8 VirtualMac/scripts/validate-localizations.py\nfind VirtualMac -type f -name '*.sh' -print0 | while IFS= read -r -d '' script; do bash -n \"$script\"; done\nSTAGE"
+        },
+        {
+          "name": "Check payload, product, SDK and packaging contracts offline",
+          "id": "tests",
+          "shell": "bash",
+          "run": "set -euo pipefail\nbash VirtualMac/scripts/tipa-stage.sh tests <<'STAGE'\npython3 -B -X utf8 VirtualMac/scripts/validate-payload.py\npython3 -B -X utf8 VirtualMac/scripts/test-payload.py -v\npython3 -B -X utf8 VirtualMac/scripts/test-product-audit.py -v\npython3 -B -X utf8 VirtualMac/scripts/test-iokit-sdk.py -v\npython3 -B -X utf8 VirtualMac/scripts/test-tipa-helpers.py -v\npython3 -B -X utf8 VirtualMac/scripts/test-tipa.py -v\nSTAGE"
+        },
+        {
+          "name": "Record runner, SDKs and toolchain",
+          "id": "toolchain",
+          "shell": "bash",
+          "run": "set -euo pipefail\nbash VirtualMac/scripts/tipa-stage.sh toolchain <<'STAGE'\nbash VirtualMac/scripts/ci-toolchain.sh\nSTAGE"
+        },
+        {
+          "name": "Fetch and authenticate the locked release",
+          "id": "download",
+          "timeout-minutes": 15,
+          "shell": "bash",
+          "run": "set -euo pipefail\nbash VirtualMac/scripts/tipa-stage.sh download <<'STAGE'\ncurl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --max-time 180 --output \"$DEB\" https://github.com/nfzerox/VirtualMacOniPad/releases/download/1.2.4/VirtualMac_1.2.4.deb\nshasum -a 256 \"$DEB\"\nprintf '%s  %s\\n' d8765adda6257fa7712aeae126c7992c952f151519375b0224520ecfea50a078 \"$DEB\" | shasum -a 256 -c -\npython3 -B -X utf8 VirtualMac/scripts/audit-release-inputs.py --deb \"$DEB\"\nSTAGE"
+        },
+        {
+          "name": "Select 53 release inputs, normalize VMM and check the private route",
+          "id": "release",
+          "shell": "bash",
+          "run": "set -euo pipefail\nbash VirtualMac/scripts/tipa-stage.sh release <<'STAGE'\npython3 -B -X utf8 VirtualMac/scripts/tipa_inputs.py release\npython3 -B -X utf8 VirtualMac/scripts/validate-payload.py --vmm-plist \"$TREE/payload/VirtualMachine.xpc/Contents/Info.plist\" --vmm-source \"$SOURCE_PLIST\"\npython3 -B -X utf8 VirtualMac/vz/patches/patch_mobiledevice_mux.py --check \"$TREE/$MOBILE\"\necho 'Verified MobileDevice private route in selected inputs'\nSTAGE"
+        },
+        {
+          "name": "Build and verify 46 GuestTools files including Gamepad",
+          "id": "guest",
+          "timeout-minutes": 15,
+          "shell": "bash",
+          "run": "set -euo pipefail\nbash VirtualMac/scripts/tipa-stage.sh guest <<'STAGE'\numask 022\nexport VZ_IGNORE_ENV_FILE=1 COPYFILE_DISABLE=1\nchmod +x VirtualMac/scripts/development/build-opengl-guest-compat.sh VirtualMac/scripts/development/build-guest-gamepad-probe.sh\nbash VirtualMac/scripts/build-guest-tools.sh\npython3 -B -X utf8 VirtualMac/scripts/tipa_inputs.py guest\npython3 -B -X utf8 VirtualMac/scripts/validate-payload.py --guest-archive \"$GUEST\"\nSTAGE"
+        },
+        {
+          "name": "Build the unsigned Release app for iOS",
+          "id": "xcodebuild",
+          "timeout-minutes": 30,
+          "shell": "bash",
+          "run": "set -euo pipefail\nbash VirtualMac/scripts/tipa-stage.sh xcodebuild <<'STAGE'\nxcodebuild -project VirtualMac.xcodeproj -scheme VirtualMac -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath \"$DERIVED\" -resultBundlePath \"$LOGS/VirtualMac.xcresult\" CODE_SIGNING_ALLOWED=NO build\nSTAGE"
+        },
+        {
+          "name": "Audit 13 products and their 14 destinations in this app",
+          "id": "products",
+          "shell": "bash",
+          "run": "set -euo pipefail\nbash VirtualMac/scripts/tipa-stage.sh products <<'STAGE'\nstatus=0\npython3 -B -X utf8 VirtualMac/scripts/validate-compile-check.py --products \"$PRODUCTS\" || status=$?\npython3 -B -X utf8 VirtualMac/scripts/audit-products.py --products \"$PRODUCTS\" > \"$LOGS/product-audit.json\"\nexit \"$status\"\nSTAGE"
+        },
+        {
+          "name": "Collect IOKit evidence even on a product audit failure",
+          "id": "sdk",
+          "if": "always() && steps.xcodebuild.outcome == 'success'",
+          "shell": "bash",
+          "run": "set -euo pipefail\nbash VirtualMac/scripts/tipa-stage.sh sdk <<'STAGE'\nsdk=$(xcrun --sdk iphoneos --show-sdk-path)\npython3 -B -X utf8 VirtualMac/scripts/audit-iokit-sdk.py --sdk \"$sdk\" --commit \"$GITHUB_SHA\" --logs \"$LOGS\" > \"$LOGS/iokit-sdk.json\"\nSTAGE"
+        },
+        {
+          "name": "Complete and verify exactly 73 unsigned inputs",
+          "id": "inputs",
+          "shell": "bash",
+          "run": "set -euo pipefail\nbash VirtualMac/scripts/tipa-stage.sh inputs <<'STAGE'\npython3 -B -X utf8 VirtualMac/scripts/tipa_inputs.py inputs\npython3 -B -X utf8 VirtualMac/scripts/validate-payload.py --inputs \"$TREE\" --vmm-source \"$SOURCE_PLIST\"\nSTAGE"
+        },
+        {
+          "name": "Preserve app resources and check all 27 Mach-O paths before signing",
+          "id": "assemble",
+          "shell": "bash",
+          "run": "set -euo pipefail\nbash VirtualMac/scripts/tipa-stage.sh assemble <<'STAGE'\npython3 -B -X utf8 VirtualMac/scripts/tipa_inputs.py assemble\npython3 -B -X utf8 VirtualMac/scripts/tipa_archive.py before\npython3 -B -X utf8 VirtualMac/vz/patches/patch_mobiledevice_mux.py --check \"$APP/$MOBILE\"\necho 'Verified MobileDevice private route before signing'\nSTAGE"
+        },
+        {
+          "name": "Install ldid and record the selected version",
+          "id": "ldid",
+          "timeout-minutes": 10,
+          "shell": "bash",
+          "run": "set -euo pipefail\nbash VirtualMac/scripts/tipa-stage.sh ldid <<'STAGE'\nbrew install ldid\nbrew list --versions ldid\ncommand -v ldid\nSTAGE"
+        },
+        {
+          "name": "Sign 21 libraries then six processes individually",
+          "id": "sign",
+          "shell": "bash",
+          "run": "set -euo pipefail\nbash VirtualMac/scripts/tipa-stage.sh sign <<'STAGE'\npython3 -B -X utf8 VirtualMac/scripts/tipa_sign.py sign\nSTAGE"
+        },
+        {
+          "name": "Verify every signature, entitlement, route and unchanged resource",
+          "id": "audit",
+          "shell": "bash",
+          "run": "set -euo pipefail\nbash VirtualMac/scripts/tipa-stage.sh audit <<'STAGE'\npython3 -B -X utf8 VirtualMac/scripts/tipa_sign.py audit\npython3 -B -X utf8 VirtualMac/vz/patches/patch_mobiledevice_mux.py --check \"$APP/$MOBILE\"\necho 'Verified MobileDevice private route after signing'\npython3 -B -X utf8 VirtualMac/scripts/tipa_archive.py after\nSTAGE"
+        },
+        {
+          "name": "Archive and verify VirtualMac-16GB.tipa against the signed app",
+          "id": "archive",
+          "shell": "bash",
+          "run": "set -euo pipefail\nbash VirtualMac/scripts/tipa-stage.sh archive <<'STAGE'\npython3 -B -X utf8 VirtualMac/scripts/tipa_archive.py archive\nSTAGE"
+        },
+        {
+          "name": "Summarize every stage even if checkout failed",
+          "id": "summary",
+          "if": "always()",
+          "env": {
+            "OUTCOMES": "init=${{ steps.init.outcome }}\ncheckout=${{ steps.checkout.outcome }}\ncheckout_time=${{ steps.checkout_time.outcome }}\nhenge=${{ steps.henge.outcome }}\nhenge_time=${{ steps.henge_time.outcome }}\ndependencies=${{ steps.dependencies.outcome }}\ntests=${{ steps.tests.outcome }}\ntoolchain=${{ steps.toolchain.outcome }}\ndownload=${{ steps.download.outcome }}\nrelease=${{ steps.release.outcome }}\nguest=${{ steps.guest.outcome }}\nxcodebuild=${{ steps.xcodebuild.outcome }}\nproducts=${{ steps.products.outcome }}\nsdk=${{ steps.sdk.outcome }}\ninputs=${{ steps.inputs.outcome }}\nassemble=${{ steps.assemble.outcome }}\nldid=${{ steps.ldid.outcome }}\nsign=${{ steps.sign.outcome }}\naudit=${{ steps.audit.outcome }}\narchive=${{ steps.archive.outcome }}"
+          },
+          "shell": "bash",
+          "run": "set -euo pipefail\nexport LOGS=\"$RUNNER_TEMP/tipa-diagnostics\"\nmkdir -p \"$LOGS\"\nif [[ -f VirtualMac/scripts/tipa_summary.py ]]; then\n  python3 -B -X utf8 VirtualMac/scripts/tipa_summary.py\nelse\n  {\n    printf '## VirtualMac build — checkout unavailable\\n\\nDiagnostics `tipa-diagnostics-%s-%s`\\n\\n' \"$GITHUB_RUN_ID\" \"$GITHUB_RUN_ATTEMPT\"\n    printf '%s\\n' \"$OUTCOMES\" | awk -F= '/=(failure|cancelled)$/ && !seen++ { print \"First unsuccessful stage: \" $1 \" (\" $2 \")\" }'\n    printf '\\n```\\n%s\\n```\\n' \"$OUTCOMES\"\n  } > \"$LOGS/summary.md\"\nfi\ncat \"$LOGS/summary.md\" >> \"$GITHUB_STEP_SUMMARY\""
+        },
+        {
+          "name": "Upload only stage logs, audit reports and Xcode results",
+          "id": "diagnostics",
+          "if": "always()",
+          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "with": {
+            "name": "tipa-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "${{ runner.temp }}/tipa-diagnostics/run.log\n${{ runner.temp }}/tipa-diagnostics/stages.tsv\n${{ runner.temp }}/tipa-diagnostics/product-audit.json\n${{ runner.temp }}/tipa-diagnostics/iokit-sdk.json\n${{ runner.temp }}/tipa-diagnostics/inputs.json\n${{ runner.temp }}/tipa-diagnostics/vmm.json\n${{ runner.temp }}/tipa-diagnostics/guest-members.json\n${{ runner.temp }}/tipa-diagnostics/app-info.json\n${{ runner.temp }}/tipa-diagnostics/sign.json\n${{ runner.temp }}/tipa-diagnostics/entitlements.json\n${{ runner.temp }}/tipa-diagnostics/before.json\n${{ runner.temp }}/tipa-diagnostics/after.json\n${{ runner.temp }}/tipa-diagnostics/archive.json\n${{ runner.temp }}/tipa-diagnostics/VirtualMac-16GB.tipa.sha256\n${{ runner.temp }}/tipa-diagnostics/summary.md\n${{ runner.temp }}/tipa-diagnostics/VirtualMac.xcresult\n${{ runner.temp }}/tipa-diagnostics/dependencies.log\n${{ runner.temp }}/tipa-diagnostics/tests.log\n${{ runner.temp }}/tipa-diagnostics/toolchain.log\n${{ runner.temp }}/tipa-diagnostics/download.log\n${{ runner.temp }}/tipa-diagnostics/release.log\n${{ runner.temp }}/tipa-diagnostics/guest.log\n${{ runner.temp }}/tipa-diagnostics/xcodebuild.log\n${{ runner.temp }}/tipa-diagnostics/products.log\n${{ runner.temp }}/tipa-diagnostics/sdk.log\n${{ runner.temp }}/tipa-diagnostics/inputs.log\n${{ runner.temp }}/tipa-diagnostics/assemble.log\n${{ runner.temp }}/tipa-diagnostics/ldid.log\n${{ runner.temp }}/tipa-diagnostics/sign.log\n${{ runner.temp }}/tipa-diagnostics/audit.log\n${{ runner.temp }}/tipa-diagnostics/archive.log",
+            "include-hidden-files": true,
+            "if-no-files-found": "warn",
+            "retention-days": 7
+          }
+        },
+        {
+          "name": "Upload the verified VirtualMac-16GB.tipa only on success",
+          "id": "publish",
+          "if": "success() && steps.archive.outcome == 'success' && steps.summary.outcome == 'success' && steps.diagnostics.outcome == 'success'",
+          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "with": {
+            "name": "VirtualMac-16GB-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "${{ runner.temp }}/tipa/output/VirtualMac-16GB.tipa",
+            "if-no-files-found": "error",
+            "compression-level": 0
+          }
+        }
+      ]
+    }
+  }
+}
