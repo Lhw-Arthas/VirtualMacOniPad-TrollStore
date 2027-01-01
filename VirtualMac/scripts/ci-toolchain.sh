@@ -30,6 +30,11 @@ for tool in metal metallib; do
 done
 
 sdk_path=$(xcrun --sdk iphoneos --show-sdk-path)
+# Compare the original bytes with the post-link snapshot, even if the product audit fails.
+stub="$sdk_path/System/Library/Frameworks/IOKit.framework/IOKit.tbd"
+if [[ -f "$stub" ]]; then
+    shasum -a 256 "$stub" || echo "IOKit.tbd SHA-256 unavailable"
+fi
 for file in usr/include/IOKit/IOKitLib.h \
             System/Library/Frameworks/IOKit.framework/{Headers/IOKitLib.h,IOKit.tbd} \
             System/Library/Frameworks/Metal.framework/{Headers/Metal.h,Metal.tbd} \

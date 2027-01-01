@@ -28,7 +28,7 @@ def check_steps(workflow):
     require(set(job) == {"needs", "runs-on", "steps", "timeout-minutes"} and
             job["needs"] == "static-checks" and job["runs-on"] == "macos-26",
             "compile must depend on successful static checks on macos-26")
-    checkout, tools, tests, build, products, upload = job["steps"]
+    checkout, tools, tests, build, products, sdk, upload = job["steps"]
     require(set(checkout) == {"name", "uses", "with"} and
             re.fullmatch(r"actions/checkout@[a-f0-9]{40}", checkout["uses"]) and
             checkout["with"] == {"persist-credentials": False}, "expected pinned, clean checkout")
@@ -38,7 +38,9 @@ def check_steps(workflow):
     def commands(step, *lines):
         keys = {"name", "shell", "run"}
         if step is build:
-            keys.add("timeout-minutes")
+            keys.update(("id", "timeout-minutes"))
+        if step is sdk:
+            keys.update(("if", "continue-on-error"))
         require(set(step) == keys and step["shell"] == "bash" and
                 step["run"] == "\n".join(("set -euo pipefail", *lines)),
                 f"unexpected compile check step: {step.get('name')}")
@@ -47,8 +49,9 @@ def check_steps(workflow):
              f'bash VirtualMac/scripts/ci-toolchain.sh 2>&1 | tee "{LOGS}/toolchain.log"')
     python = "python3 -B -X utf8 VirtualMac/scripts/"
     commands(tests, python + "validate-payload.py", python + "test-payload.py -v",
-             python + "test-product-audit.py -v")
-    require(0 < build["timeout-minutes"] < job["timeout-minutes"], "reserve time to upload logs")
+             python + "test-product-audit.py -v", python + "test-iokit-sdk.py -v")
+    require(build["id"] == "build" and 0 < build["timeout-minutes"] < job["timeout-minutes"],
+            "expected named build with time to upload logs")
     commands(build, "xcodebuild -project VirtualMac.xcodeproj -scheme VirtualMac -configuration Release "
              "-sdk iphoneos -destination 'generic/platform=iOS' "
              f'-derivedDataPath "{DERIVED}" '
@@ -61,6 +64,11 @@ def check_steps(workflow):
              python + f'validate-compile-check.py {source} 2>&1 | tee "{LOGS}/products.log" || products_status=$?',
              python + f'audit-products.py {source} > "{LOGS}/product-audit.json"',
              'exit "$products_status"')
+    # Only this observation is non-blocking. The preceding audit still fails the job.
+    require(sdk["if"] == "always() && steps.build.outcome == 'success'" and
+            sdk["continue-on-error"] is True, "collect SDK evidence even after failed product checks")
+    commands(sdk, python + 'audit-iokit-sdk.py --sdk "$(xcrun --sdk iphoneos --show-sdk-path)" '
+             f'--commit "$GITHUB_SHA" --logs "{LOGS}" > "{LOGS}/iokit-sdk.json"')
     require(set(upload) == {"name", "if", "uses", "with"} and upload["if"] == "always()" and
             re.fullmatch(r"actions/upload-artifact@[a-f0-9]{40}", upload["uses"]) and
             upload["with"]["include-hidden-files"] is True and
@@ -71,7 +79,8 @@ def check_steps(workflow):
                 "if-no-files-found": "warn",
                 "retention-days": 7,
             }, "expected unconditional diagnostics only")
-    for path in ("validate-payload.py", "test-payload.py", "test-product-audit.py", "audit-products.py"):
+    for path in ("validate-payload.py", "test-payload.py", "test-product-audit.py", "audit-products.py",
+                 "test-iokit-sdk.py", "audit-iokit-sdk.py"):
         require((SCRIPTS / path).is_file(), f"missing CI script: {path}")
 
 
@@ -87,6 +96,11 @@ def check_probes(text):
             "missing linker version")
     require(all(key in text for key in ("ImageOS", "ImageVersion", "IOKitLib.h", "IOKit.tbd")),
             "missing runner or IOKit diagnostics")
+    require(text.count('sdk_path=$(xcrun --sdk iphoneos --show-sdk-path)') == 1 and
+            '''stub="$sdk_path/System/Library/Frameworks/IOKit.framework/IOKit.tbd"
+if [[ -f "$stub" ]]; then
+    shasum -a 256 "$stub" || echo "IOKit.tbd SHA-256 unavailable"
+fi''' in text, "missing pre-build iPhoneOS IOKit digest")
 
 
 def scheme_products(pbx, scheme):
