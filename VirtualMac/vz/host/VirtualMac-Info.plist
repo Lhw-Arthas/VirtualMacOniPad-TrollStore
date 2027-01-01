@@ -64,10 +64,6 @@
 	<string>16.2</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Pass microphone audio through to the macOS virtual machine.</string>
-  <key>UIDeviceFamily</key>
-  <array>
-    <integer>2</integer>
-  </array>
   <key>UIApplicationSupportsIndirectInputEvents</key>
   <true/>
   <key>UIFileSharingEnabled</key>

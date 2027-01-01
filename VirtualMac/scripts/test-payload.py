@@ -359,6 +359,54 @@ class IOKitTests(ProjectTests):
                     self.reject(cfg, "OTHER_LDFLAGS", bad, "target settings")
 
 
+class ProjectSettingsTests(ProjectTests):
+    def setUp(self):
+        super().setUp()
+        self.info = P.load_info((P.ROOT / P.APP_PLIST).read_bytes())
+
+    def check_project(self):
+        P.check_project_settings(self.pbx, self.info)
+
+    def test_app_device_family(self):
+        self.check_project()
+        self.reject(self.info, "UIDeviceFamily", [2], "UIDeviceFamily")
+        self.reject(self.info, "UIDeviceFamily~ipad", [2], "UIDeviceFamily")
+
+    def test_project_defaults(self):
+        for mode, cfg in P.settings(self.objects, self.project).items():
+            with self.subTest(mode=mode):
+                for key, bad in (("TARGETED_DEVICE_FAMILY", "1,2"), ("ALWAYS_SEARCH_USER_PATHS", "YES")):
+                    with patch.dict(cfg), self.assertRaisesRegex(ValueError, key):
+                        del cfg[key]
+                        self.check_project()
+                    self.reject(cfg, key, bad, key)
+                    self.reject(cfg, key + "[sdk=iphoneos*]", bad, key)
+                self.reject(cfg, "INFOPLIST_KEY_UIDeviceFamily", "2", "UIDeviceFamily")
+                self.reject(cfg, "USE_HEADERMAP", "NO", "USE_HEADERMAP")
+
+    def test_target_inheritance(self):
+        for name, tid in self.targets.items():
+            for mode, cfg in P.settings(self.objects, self.objects[tid]).items():
+                with self.subTest(target=name, mode=mode):
+                    # Even identical values shadow the project defaults.
+                    self.reject(cfg, "TARGETED_DEVICE_FAMILY", "2", "TARGETED_DEVICE_FAMILY")
+                    self.reject(cfg, "ALWAYS_SEARCH_USER_PATHS", "NO", "ALWAYS_SEARCH_USER_PATHS")
+                    self.reject(cfg, "ALWAYS_SEARCH_USER_PATHS[sdk=iphoneos*]", "YES", "ALWAYS_SEARCH_USER_PATHS")
+                    self.reject(cfg, "INFOPLIST_KEY_UIDeviceFamily", "2", "UIDeviceFamily")
+                    if name != "install-usbmuxd":
+                        self.reject(cfg, "USE_HEADERMAP", "NO", "USE_HEADERMAP")
+
+    def test_usbmuxd_headers(self):
+        mux = self.objects[self.targets["install-usbmuxd"]]
+        for mode, cfg in P.settings(self.objects, mux).items():
+            with self.subTest(mode=mode):
+                self.reject(cfg, "USE_HEADERMAP", "YES", "USE_HEADERMAP")
+                paths = cfg["HEADER_SEARCH_PATHS"]
+                for bad in (paths[1:], paths + paths[:1], paths[::-1], paths[:-1] + paths[:1]):
+                    self.reject(cfg, "HEADER_SEARCH_PATHS", bad, "HEADER_SEARCH_PATHS")
+                self.reject(cfg, "HEADER_SEARCH_PATHS[sdk=iphoneos*]", [], "HEADER_SEARCH_PATHS")
+
+
 class IconTests(ProjectTests):
     def check_project(self):
         P.check_icon_project(self.pbx)

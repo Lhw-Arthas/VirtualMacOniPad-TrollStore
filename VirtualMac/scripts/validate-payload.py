@@ -365,6 +365,45 @@ def settings(objects, owner):
     return {objects[i]["name"]: objects[i]["buildSettings"] for i in ids}
 
 
+def check_project_settings(pbx, app_info):
+    """Check inheritance independently of the generator, including conditional overrides."""
+    require(not any(key.startswith("UIDeviceFamily") for key in app_info),
+            "remove UIDeviceFamily from the source Info.plist")
+    objects = pbx["objects"]
+    project = objects[pbx["rootObject"]]
+    targets = [objects[t] for t in project["targets"]]
+    names = {product.removesuffix(".dylib") for product in set(PRODUCT_STRINGS) | RESTORE_PRODUCTS}
+    require(len(targets) == 13 and {t["name"] for t in targets} == names, "expected 13 standalone targets")
+
+    common = dict(TARGETED_DEVICE_FAMILY="2", ALWAYS_SEARCH_USER_PATHS="NO")
+    # Pin the include order independently of restore-deps.py. The first matching header wins.
+    mux = dict(USE_HEADERMAP="NO", HEADER_SEARCH_PATHS=[
+        "$(SRCROOT)/VirtualMac/vz/install/mux",
+        "$(SRCROOT)/VirtualMac/vendor/restore/usbmuxd/src",
+        "$(SRCROOT)/VirtualMac/vendor/restore/libimobiledevice-glue/include",
+        "$(SRCROOT)/VirtualMac/vendor/restore/libplist/include",
+        "$(SRCROOT)/VirtualMac/vendor/restore/libplist/src",
+        "$(SRCROOT)/VirtualMac/vendor/restore/libplist/libcnary/include",
+    ])
+    protected = {*common, *mux, "USER_HEADER_SEARCH_PATHS"}
+
+    def check(owner, expected):
+        name = owner.get("name", "project")
+        for cid in objects[owner["buildConfigurationList"]]["buildConfigurations"]:
+            require("baseConfigurationReference" not in objects[cid], f"unexpected {name} base configuration")
+        for mode, cfg in settings(objects, owner).items():
+            for key, value in expected.items():
+                require(cfg.get(key) == value, f"{name} {mode}: expected {key}={value}")
+            for key in cfg:
+                if key.partition("[")[0] in protected or key.startswith(
+                        ("INFOPLIST_KEY_UIDeviceFamily", "HEADERMAP_")):
+                    require(key in expected, f"{name} {mode}: unexpected {key} override")
+
+    check(project, common)
+    for target in targets:
+        check(target, mux if target["name"] == "install-usbmuxd" else {})
+
+
 def phase_inputs(pbx):
     objects = pbx["objects"]
     for tid in objects[pbx["rootObject"]]["targets"]:
@@ -2007,6 +2046,7 @@ def check_plan(generator, pbx=None):
     check_icon_sources(plan, release)
     check_icon_project(pbx)
     app_info = check_icon_plist((ROOT / APP_PLIST).read_bytes())
+    check_project_settings(pbx, app_info)
     require(app_info.get("MinimumOSVersion") == VMM_MINIMUM, "app/VMM MinimumOSVersion mismatch")
     check_guest_project(pbx, plan)
     GUEST_TOOLS["check_sources"](pbx["objects"][pbx["rootObject"]]["knownRegions"])
