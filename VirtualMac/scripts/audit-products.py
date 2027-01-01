@@ -18,6 +18,7 @@ CI = SimpleNamespace(**runpy.run_path(str(SCRIPTS / "validate-compile-check.py")
 APP = "VirtualMac.app/"
 EXECUTABLES = {"VirtualMac", "install-launcher", "install-usbmuxd", "install-macos"}
 IOKIT = "/System/Library/Frameworks/IOKit.framework/IOKit"
+IOKIT_VERSIONED = "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit"
 LOADS = {
     0xC: "LC_LOAD_DYLIB", 0x80000018: "LC_LOAD_WEAK_DYLIB", 0x8000001F: "LC_REEXPORT_DYLIB",
     0x20: "LC_LAZY_LOAD_DYLIB", 0x80000023: "LC_LOAD_UPWARD_DYLIB",
@@ -147,14 +148,19 @@ def inspect_image(row, data, plan):
 
     filename = target + ".dylib"
     expected_reexports = [n.decode() for n in P.PRODUCT_REEXPORTS[filename]] if library else []
-    expected_iokit = [{"command": "LC_LOAD_DYLIB", "name": IOKIT}] if target in plan.iokit else []
     P.require((arch, kind) == (("arm64e", 6) if library else ("arm64", 2)), "wrong architecture or Mach-O type")
     P.require(identity[8:] != bytes(16) and row["uuid"] not in plan.old_uuids, "zero or old release UUID")
     P.require(row["sha256"] not in plan.old_hashes, "old release SHA-256")
     P.require((platform, minimum) == (2, 0x100200), "expected iOS platform 2, minimum 16.2")
     P.require(install == ("@rpath/" + filename if library else None), "wrong LC_ID_DYLIB")
     P.require(reexports == expected_reexports, f"expected re-exports {expected_reexports}")
-    P.require(iokit == expected_iokit, f"expected IOKit dependencies {expected_iokit}")
+    if target in plan.iokit:
+        # Both names resolve to the same image on 20C65. Keep the literal name for copy comparison.
+        P.require(len(iokit) == 1 and iokit[0]["command"] == "LC_LOAD_DYLIB"
+                  and iokit[0]["name"] in (IOKIT, IOKIT_VERSIONED),
+                  f"expected exactly one LC_LOAD_DYLIB for {IOKIT} or {IOKIT_VERSIONED}")
+    else:
+        P.require(not iokit, "expected IOKit dependencies []")
     if target in ("VirtualMac", "install-macos"):
         P.require(all(PurePosixPath(d["name"]).name.lower() != P.HOST_PRODUCT.lower() for d in deps),
                   "unexpected direct VZHostCompat dependency")
