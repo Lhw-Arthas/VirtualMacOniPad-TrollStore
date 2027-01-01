@@ -40,26 +40,38 @@ def check_steps(workflow):
         if step is build:
             keys.add("timeout-minutes")
         require(set(step) == keys and step["shell"] == "bash" and
-                step["run"].splitlines() == ["set -euo pipefail", *lines],
+                step["run"] == "\n".join(("set -euo pipefail", *lines)),
                 f"unexpected compile check step: {step.get('name')}")
 
     commands(tools, f'mkdir -p "{LOGS}"',
              f'bash VirtualMac/scripts/ci-toolchain.sh 2>&1 | tee "{LOGS}/toolchain.log"')
     python = "python3 -B -X utf8 VirtualMac/scripts/"
-    commands(tests, python + "validate-payload.py", python + "test-payload.py -v")
+    commands(tests, python + "validate-payload.py", python + "test-payload.py -v",
+             python + "test-product-audit.py -v")
     require(0 < build["timeout-minutes"] < job["timeout-minutes"], "reserve time to upload logs")
     commands(build, "xcodebuild -project VirtualMac.xcodeproj -scheme VirtualMac -configuration Release "
              "-sdk iphoneos -destination 'generic/platform=iOS' "
              f'-derivedDataPath "{DERIVED}" '
              f'-resultBundlePath "{LOGS}/VirtualMac.xcresult" CODE_SIGNING_ALLOWED=NO build '
              f'2>&1 | tee "{LOGS}/xcodebuild.log"')
-    commands(products, python + "validate-compile-check.py "
-             f'--products "{DERIVED}/Build/Products/Release-iphoneos" 2>&1 | tee "{LOGS}/products.log"')
+    # Produce the JSON even if the size check fails. A failed audit exits
+    # immediately under -e. Otherwise return the original pipeline status.
+    source = f'--products "{DERIVED}/Build/Products/Release-iphoneos"'
+    commands(products, "products_status=0",
+             python + f'validate-compile-check.py {source} 2>&1 | tee "{LOGS}/products.log" || products_status=$?',
+             python + f'audit-products.py {source} > "{LOGS}/product-audit.json"',
+             'exit "$products_status"')
     require(set(upload) == {"name", "if", "uses", "with"} and upload["if"] == "always()" and
             re.fullmatch(r"actions/upload-artifact@[a-f0-9]{40}", upload["uses"]) and
-            upload["with"]["path"] == "${{ runner.temp }}/compile-check" and
-            upload["with"]["include-hidden-files"] is True, "expected unconditional diagnostics only")
-    for path in ("validate-payload.py", "test-payload.py"):
+            upload["with"]["include-hidden-files"] is True and
+            upload["with"] == {
+                "name": "unsigned-compile-${{ github.run_id }}-${{ github.run_attempt }}",
+                "path": "${{ runner.temp }}/compile-check",
+                "include-hidden-files": True,
+                "if-no-files-found": "warn",
+                "retention-days": 7,
+            }, "expected unconditional diagnostics only")
+    for path in ("validate-payload.py", "test-payload.py", "test-product-audit.py", "audit-products.py"):
         require((SCRIPTS / path).is_file(), f"missing CI script: {path}")
 
 

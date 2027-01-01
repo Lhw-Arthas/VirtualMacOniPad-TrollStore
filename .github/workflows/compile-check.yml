@@ -24,7 +24,7 @@
         {
           "name": "Check the input plan and synthetic fixtures",
           "shell": "bash",
-          "run": "set -euo pipefail\npython3 -B -X utf8 VirtualMac/scripts/validate-payload.py\npython3 -B -X utf8 VirtualMac/scripts/test-payload.py -v"
+          "run": "set -euo pipefail\npython3 -B -X utf8 VirtualMac/scripts/validate-payload.py\npython3 -B -X utf8 VirtualMac/scripts/test-payload.py -v\npython3 -B -X utf8 VirtualMac/scripts/test-product-audit.py -v"
         },
         {
           "name": "Build the shared VirtualMac scheme without signing",
@@ -33,9 +33,9 @@
           "run": "set -euo pipefail\nxcodebuild -project VirtualMac.xcodeproj -scheme VirtualMac -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath \"$RUNNER_TEMP/DerivedData\" -resultBundlePath \"$RUNNER_TEMP/compile-check/VirtualMac.xcresult\" CODE_SIGNING_ALLOWED=NO build 2>&1 | tee \"$RUNNER_TEMP/compile-check/xcodebuild.log\""
         },
         {
-          "name": "Check the 13 built targets",
+          "name": "Check 13 products and audit 14 app paths before signing",
           "shell": "bash",
-          "run": "set -euo pipefail\npython3 -B -X utf8 VirtualMac/scripts/validate-compile-check.py --products \"$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos\" 2>&1 | tee \"$RUNNER_TEMP/compile-check/products.log\""
+          "run": "set -euo pipefail\nproducts_status=0\npython3 -B -X utf8 VirtualMac/scripts/validate-compile-check.py --products \"$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos\" 2>&1 | tee \"$RUNNER_TEMP/compile-check/products.log\" || products_status=$?\npython3 -B -X utf8 VirtualMac/scripts/audit-products.py --products \"$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos\" > \"$RUNNER_TEMP/compile-check/product-audit.json\"\nexit \"$products_status\""
         },
         {
           "name": "Keep diagnostics even when the build fails",
