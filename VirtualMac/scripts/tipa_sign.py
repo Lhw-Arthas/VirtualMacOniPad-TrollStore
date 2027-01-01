@@ -50,6 +50,73 @@ ORDER = (
 KEY_COUNTS = (0,) * 21 + (27, 12, 2, 8, 2, 15)
 
 
+def release_libraries():
+    evidence = PAYLOAD["evidence"]()
+    libraries = {entry.app_path: evidence[entry.source]["sha256"]
+                 for entry in PAYLOAD["expected_entries"](evidence, PROJECT)
+                 if entry.rule == "deb-file" and evidence[entry.source]["uuid"] != "-"}
+    require(len(libraries) == 10 and libraries.keys() <= set(ORDER[:21]),
+            "unexpected release library inventory")
+    return libraries
+
+
+RELEASE_LIBRARIES = release_libraries()
+
+
+def ldid_library(path, original, item, *, signature=None):
+    """Rebuild the expected app copy from the pinned release, also during audit."""
+    PAYLOAD["AUDIT"]["verify"](original, RELEASE_LIBRARIES[path], path)
+    require(len(original) >= 32 and struct.unpack_from("<4I", original) ==
+            (0xFEEDFACF, 0x100000C, 0x80000002, 6), "expected a thin arm64e release dylib")
+    segment, symtab, fixups, codesig = 0x19, 0x2, 0x80000034, 0x1D
+    sizes = {segment: 72, symtab: 24, fixups: 16, codesig: 16}
+    offsets = {}
+    pos = 32
+    for cmd, block in PAYLOAD["load_commands"](path, original):
+        if cmd in sizes and (cmd != segment or block[8:24].rstrip(b"\0") == b"__LINKEDIT"):
+            require(cmd not in offsets and len(block) == sizes[cmd],
+                    f"duplicate or invalid layout command {cmd:#x}")
+            offsets[cmd] = pos
+        pos += len(block)
+    require(offsets.keys() == sizes.keys() and offsets[codesig] + 16 == pos,
+            "expected __LINKEDIT, symbols, chained fixups and a final signature command")
+    link, sym, fix, sig = (offsets[cmd] for cmd in (segment, symtab, fixups, codesig))
+    vm_size, start, file_size = struct.unpack_from("<3Q", original, link + 32)
+    symbols, count, strings, size = struct.unpack_from("<4I", original, sym + 8)
+    chain, length = struct.unpack_from("<II", original, fix + 8)
+    old_sig, old_size = struct.unpack_from("<II", original, sig + 8)
+    require(pos <= start and start + file_size == len(original) and file_size <= vm_size,
+            "invalid release __LINKEDIT segment")
+    require(start <= symbols < symbols + 16 * count <= strings < strings + size <= chain,
+            "invalid release symbol or string table")
+    require(length > 0 and old_sig == ((chain + length + 15) & ~15)
+            and old_size > 0 and old_sig + old_size == len(original)
+            and old_sig - (strings + size) > 16, "unexpected chained fixups or signature range")
+    require(original[strings + size - 1] == 0 and not any(original[strings + size:chain])
+            and not any(original[chain + length:old_sig]), "unexpected data around chained fixups")
+
+    # ldid 2.1.5 Allocate copies only through stroff + strsize, then aligns
+    # to 16. Leave every original LINKEDIT byte before the signature in place.
+    # A verbatim tail copy keeps n_strx, strsize and all fixup offsets valid.
+    image = bytearray(original[:old_sig])
+    image.extend(original[strings:strings + size])
+    image.extend(bytes(-size % 16))
+    new_sig = len(image)
+    image.extend(original[old_sig:] if signature is None else signature)
+    require(new_sig < len(image) < 1 << 32, "invalid release signature extent")
+    struct.pack_into("<I", image, sym + 16, old_sig)
+    struct.pack_into("<II", image, sig + 8, new_sig, len(image) - new_sig)
+    # Match ldid's 16 KiB segment rounding for a thin arm64 image.
+    struct.pack_into("<Q", image, link + 32, (len(image) - start + 16383) & ~16383)
+    struct.pack_into("<Q", image, link + 48, len(image) - start)
+    item["ldid_layout"] = dict(source_sha256=RELEASE_LIBRARIES[path],
+                               original_stroff=strings, stroff=old_sig, strsize=size,
+                               fixups_offset=chain, fixups_size=length,
+                               fixups_sha256=sha256(original[chain:chain + length]).hexdigest(),
+                               original_signature_offset=old_sig, signature_offset=new_sig)
+    return bytes(image)
+
+
 def parse_entitlements(data):
     try:
         result = plistlib.loads(data, dict_type=UniqueKeys)
@@ -199,12 +266,20 @@ def process(app, action, index, path, item):
     identifier = "com.mac.virtual" if path == "VirtualMac" else binary.name
     item["identifier"] = identifier
     if action == "sign":
+        if path in RELEASE_LIBRARIES:
+            binary.write_bytes(ldid_library(path, binary.read_bytes(), item))
         subprocess.run(["ldid", "-Cadhoc", "-I" + identifier,
                         "-S" + str(profile) if profile else "-S", binary], check=True)
     else:
-        item["signature"] = check_signature(binary.read_bytes(), expected, item)
+        data = binary.read_bytes()
+        item["signature"] = check_signature(data, expected, item)
         require(all(cd["identifier"] == identifier for cd in item["signature"]["directories"]),
                 "unexpected signing identifier")
+        if path in RELEASE_LIBRARIES:
+            original = (Path(os.environ["TREE"]) / path).read_bytes()
+            signature = data[item["signature"]["offset"]:]
+            require(data == ldid_library(path, original, item, signature=signature),
+                    "signed library differs from the expected release layout or content")
         output = subprocess.run(["ldid", "-e", binary], check=True, stdout=subprocess.PIPE).stdout
         check_entitlements(expected, parse_entitlements(output) if output else {}, item)
         subprocess.run([sys.executable, SCRIPTS / "audit-entitlements.py", profile or "-", binary],

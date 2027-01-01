@@ -3,6 +3,7 @@
 from collections import Counter
 from hashlib import sha256
 from io import BytesIO
+import json
 from pathlib import Path
 import plistlib
 import runpy
@@ -11,7 +12,7 @@ import struct
 import tarfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 import tipa_inputs as inputs
 import tipa_sign as signing
@@ -199,6 +200,183 @@ class MetadataTests(unittest.TestCase):
             for path, row in PLAN.items():
                 if row.rule in ("deb-icon", "xcode"):
                     self.assertEqual(data["entries"][path]["origin"], "Release-iphoneos/VirtualMac.app/" + path)
+
+
+class LdidLayoutTests(unittest.TestCase):
+    # Measured 1.2.4 offsets and lengths. Only the layout is reproduced, with
+    # inert bytes in place of symbols, fixups and the old signature.
+    LAYOUTS = {
+        1: (67288, 1116, 81920, 608, 82528),
+        2: (1338728, 77071, 1425408, 1928, 1427344),
+        3: (342624, 18944, 376832, 7624, 384464),
+        11: (166792, 1954, 180224, 672, 180896),
+        12: (446752, 3520, 458752, 3168, 461920),
+        13: (502800, 9880, 524288, 6472, 530768),
+        14: (4804968, 83747, 4898816, 40336, 4939152),
+        15: (102520, 3081, 114688, 2016, 116704),
+        16: (102416, 3450, 114688, 2976, 117664),
+        17: (1799104, 27137, 1835008, 16336, 1851344),
+    }
+    LINK, SYM, FIX, SIG = 32, 104, 128, 144
+
+    def fixture(self, index=1):
+        strings, size, fix, count, sig = self.LAYOUTS[index]
+        start = (strings - 16) & ~16383
+        data = bytearray(sig + 32)
+        struct.pack_into("<6I", data, 0, 0xFEEDFACF, 0x100000C, 0x80000002, 6, 4, 128)
+        struct.pack_into("<II16s4Q", data, self.LINK, 25, 72, b"__LINKEDIT", 0,
+                         (len(data) - start + 16383) & ~16383, start, len(data) - start)
+        struct.pack_into("<6I", data, self.SYM, 2, 24, strings - 16, 1, strings, size)
+        struct.pack_into("<4I", data, self.FIX, 0x80000034, 16, fix, count)
+        struct.pack_into("<4I", data, self.SIG, 29, 16, sig, 32)
+        data[strings:strings + size] = b"\0" + b"s" * (size - 2) + b"\0"
+        data[fix:fix + count] = (bytes(range(256)) * (count // 256 + 1))[:count]
+        data[sig:] = b"X" * 32
+        return bytes(data)
+
+    def app(self, path, data):
+        app = MagicMock()
+        binary = app.__truediv__.return_value
+        binary.name = Path(path).name
+        binary.resolve.return_value = binary
+        binary.lstat.return_value = SimpleNamespace(st_mode=stat.S_IFREG | 0o755, st_nlink=1)
+        binary.read_bytes.return_value = data
+        return app, binary
+
+    def test_ldid_string_table_boundary(self):
+        libraries = {path: EVIDENCE[row.source]["sha256"] for path, row in RELEASE.items()
+                     if row.rule == "deb-file" and EVIDENCE[row.source]["uuid"] != "-"}
+        self.assertEqual(signing.RELEASE_LIBRARIES, libraries)
+        self.assertEqual({signing.ORDER[i - 1] for i in self.LAYOUTS}, libraries.keys())
+        for index, (strings, size, fix, count, old) in self.LAYOUTS.items():
+            path = signing.ORDER[index - 1]
+            original = self.fixture(index)
+            app, binary = self.app(path, original)
+            item = {}
+            with self.subTest(path=path), patch.object(signing.subprocess, "run") as run, \
+                    patch.dict(signing.RELEASE_LIBRARIES, {path: sha256(original).hexdigest()}):
+                self.assertGreater(old - strings - size, 16)
+                signing.process(app, "sign", index, path, item)
+                run.assert_called_once_with(["ldid", "-Cadhoc", "-I" + binary.name, "-S", binary],
+                                            check=True)
+                binary.write_bytes.assert_called_once()
+                prepared, = binary.write_bytes.call_args.args
+                start, length = struct.unpack_from("<II", prepared, self.SYM + 16)
+                signature, extent = struct.unpack_from("<II", prepared, self.SIG + 8)
+                self.assertEqual((start, length), (old, size))
+                self.assertEqual(prepared[start:start + length], original[strings:strings + size])
+                self.assertIn(signature - start - length, range(16))
+                self.assertEqual(signature % 16, 0)
+                self.assertFalse(any(prepared[start + length:signature]))
+                self.assertEqual(prepared[signature:], original[old:])
+                self.assertEqual(signature + extent, len(prepared))
+                vm, base, file_size = struct.unpack_from("<3Q", prepared, self.LINK + 32)
+                self.assertEqual(base + file_size, len(prepared))
+                self.assertEqual(vm, (file_size + 16383) // 16384 * 16384)
+                self.assertEqual(prepared[self.FIX:self.SIG], original[self.FIX:self.SIG])
+                self.assertEqual(prepared[base:old], original[base:old])
+                self.assertEqual(item["ldid_layout"]["fixups_sha256"],
+                                 sha256(original[fix:fix + count]).hexdigest())
+
+    def test_unaffected_release_and_xcode_inputs(self):
+        for i, path in enumerate(signing.ORDER, 1):
+            if i in self.LAYOUTS:
+                continue
+            with self.subTest(path=path), patch.object(signing.subprocess, "run") as run:
+                app, binary = self.app(path, b"untouched")
+                item = {}
+                signing.process(app, "sign", i, path, item)
+                binary.write_bytes.assert_not_called()
+                self.assertNotIn("ldid_layout", item)
+                profile = signing.ENTITLEMENTS.get(path)
+                identifier = "com.mac.virtual" if path == "VirtualMac" else binary.name
+                run.assert_called_once_with(["ldid", "-Cadhoc", "-I" + identifier,
+                                             "-S" + str(profile) if profile else "-S", binary],
+                                            check=True)
+
+    def test_reject_unpinned_input_before_write(self):
+        path = signing.ORDER[0]
+        app, binary = self.app(path, self.fixture())
+        with patch.object(signing.subprocess, "run") as run, self.assertRaisesRegex(ValueError, "SHA-256"):
+            signing.process(app, "sign", 1, path, {})
+        binary.write_bytes.assert_not_called()
+        run.assert_not_called()
+
+    def test_ldid_failure_stops_at_first_library_and_keeps_report(self):
+        path = signing.ORDER[0]
+        original = self.fixture()
+        app, binary = self.app(path, original)
+
+        def fail(command, *, check):
+            self.assertTrue(check)
+            binary.write_bytes.assert_called_once()
+            raise signing.subprocess.CalledProcessError(1, command)
+
+        with patch.dict(signing.RELEASE_LIBRARIES, {path: sha256(original).hexdigest()}), \
+                patch.dict(signing.os.environ, APP="app", LOGS="logs"), \
+                patch.object(signing.sys, "argv", ["tipa_sign.py", "sign"]), \
+                patch.object(Path, "resolve", return_value=app), patch("builtins.print"), \
+                patch.object(Path, "write_text") as write, \
+                patch.object(signing.subprocess, "run", side_effect=fail) as run, \
+                self.assertRaisesRegex(SystemExit, "sign failed for"):
+            signing.main()
+        run.assert_called_once()
+        write.assert_called_once()
+        report = json.loads(write.call_args.args[0])
+        self.assertEqual((report["completed"], report["total"]), (0, 27))
+        first, = report["items"]
+        self.assertEqual(first["path"], path)
+        self.assertIn("ldid_layout", first)
+        self.assertIn("ldid", first["error"])
+
+    def test_reject_malformed_linkedit(self):
+        path = signing.ORDER[0]
+        strings, size, fix, count, old = self.LAYOUTS[1]
+        for offset, value in [(12, 2), (self.SYM, 0), (self.FIX, 0x1D), (self.FIX + 4, 8),
+                              (self.LINK + 48, old), (self.SYM + 16, 32), (self.SYM + 20, 0),
+                              (self.FIX + 8, strings + size - 1), (self.FIX + 12, count + 1),
+                              (self.FIX + 12, 0), (self.SIG + 8, fix), (self.SIG + 12, 0),
+                              (strings + size, 1)]:
+            data = bytearray(self.fixture())
+            struct.pack_into("<I", data, offset, value)
+            with self.subTest(offset=offset, value=value), \
+                    patch.dict(signing.RELEASE_LIBRARIES, {path: sha256(data).hexdigest()}), \
+                    self.assertRaises(ValueError):
+                signing.ldid_library(path, bytes(data), {})
+
+    def test_layout_audit_uses_original_even_if_signature_checks_pass(self):
+        path = signing.ORDER[0]
+        original = self.fixture()
+        strings, size, fix, count, old = self.LAYOUTS[1]
+        # Model only the length change. No executable or new signature is generated.
+        with patch.dict(signing.RELEASE_LIBRARIES, {path: sha256(original).hexdigest()}), \
+                patch.dict(signing.os.environ, TREE="inputs"), \
+                patch.object(Path, "read_bytes", return_value=original), \
+                patch.object(signing.subprocess, "run") as run:
+            data = signing.ldid_library(path, original, {}, signature=b"Y" * 16384)
+            app, binary = self.app(path, data)
+            with self.assertRaises(ValueError):
+                signing.process(app, "audit", 1, path, {})
+            run.assert_not_called()
+            checked = dict(offset=len(data) - 16384, directories=[dict(identifier=binary.name)])
+            with patch.object(signing, "check_signature", return_value=checked) as check:
+                run.return_value.stdout = b""
+                signing.process(app, "audit", 1, path, {})
+                check.assert_called_once_with(data, {}, ANY)
+                self.assertEqual(run.call_count, 2)
+                self.assertEqual(run.call_args_list[0].args[0], ["ldid", "-e", binary])
+                self.assertEqual(run.call_args_list[1].args[0],
+                                 [signing.sys.executable, signing.SCRIPTS / "audit-entitlements.py",
+                                  "-", binary])
+                run.reset_mock()
+                for offset in (self.FIX + 8, strings, strings + size, fix, fix + count - 1,
+                               old, old + size, self.LINK + 32, self.SIG + 8):
+                    bad = bytearray(data)
+                    bad[offset] ^= 1
+                    binary.read_bytes.return_value = bytes(bad)
+                    with self.subTest(offset=offset), self.assertRaisesRegex(ValueError, "release layout"):
+                        signing.process(app, "audit", 1, path, {})
+                run.assert_not_called()
 
 
 class PermissionTests(unittest.TestCase):
