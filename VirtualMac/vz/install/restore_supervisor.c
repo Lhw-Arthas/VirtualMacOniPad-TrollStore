@@ -7,9 +7,11 @@
 #include <signal.h>
 #include <spawn.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <sys/event.h>
 #include <sys/file.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <sys/wait.h>
@@ -396,6 +398,53 @@ static void record_exit_note(pid_t pid, MuxPidInfo query)
                    !!(flags & NOTE_EXIT_CSERROR), !!(flags & NOTE_EXIT_DECRYPTFAIL));
 }
 
+// xnu-8792.61.2 bsd/sys/proc_info.h: PROC_PIDT_SHORTBSDINFO with arg=1
+// includes unreaped children. Only export process flags, never comm or IDs
+// from the returned structure. PROC_FLAG_EXEC does not establish main entry.
+enum { MuxShortBSDInfo = 13, MuxExecFlag = 0x4000 };
+typedef struct {
+    uint32_t pid, ppid, pgid, status;
+    char comm[16];
+    uint32_t flags, reserved[7];
+} MuxShortBSD;
+_Static_assert(sizeof(MuxShortBSD) == 64 && offsetof(MuxShortBSD, flags) == 32, "short BSD ABI");
+
+static void record_mux_exec(pid_t pid, MuxPidInfo query)
+{
+    MuxShortBSD info = {0};
+    errno = 0;
+    int count = query ? query(pid, MuxShortBSDInfo, 1, &info, sizeof(info)) : 0;
+    if (count != (int)sizeof(info) || info.pid != (uint32_t)pid || info.ppid != (uint32_t)getpid()) {
+        int error = !query ? ENOSYS : (count <= 0 && errno ? errno : EPROTO);
+        launcher_event("mux.startup child=%d stage=bsd err=%d", pid, error);
+        return;
+    }
+    launcher_event("mux.startup child=%d stage=bsd flags=0x%08x exec=%d",
+                   pid, (unsigned)info.flags, !!(info.flags & MuxExecFlag));
+}
+
+// Keep the kernel's raw accounting values. Small intervals can round to
+// zero and time in user space can include dyld or other initializers.
+static void record_mux_usage(pid_t pid)
+{
+#ifdef RUSAGE_INFO_V0
+    typedef int (*MuxPidRusage)(pid_t, int, rusage_info_t *);
+    MuxPidRusage query = (MuxPidRusage)dlsym(RTLD_DEFAULT, "proc_pid_rusage");
+    struct rusage_info_v0 usage = {0};
+    errno = 0;
+    if (query && query(pid, RUSAGE_INFO_V0, (rusage_info_t *)&usage) == 0) {
+        launcher_event("mux.startup child=%d stage=usage user=%llu system=%llu pageins=%llu",
+                       pid, (unsigned long long)usage.ri_user_time,
+                       (unsigned long long)usage.ri_system_time, (unsigned long long)usage.ri_pageins);
+        return;
+    }
+    int error = !query ? ENOSYS : (errno ? errno : EPROTO);
+#else
+    int error = ENOTSUP;
+#endif
+    launcher_event("mux.startup child=%d stage=usage err=%d", pid, error);
+}
+
 // A phase says when the mux was reaped, not who sent a signal. The installer
 // group has its own wait trace and retains its original cleanup policy.
 static bool reap_child(pid_t pid, int options, const char *muxPhase)
@@ -418,6 +467,8 @@ static bool reap_child(pid_t pid, int options, const char *muxPhase)
             MuxPidInfo query = (MuxPidInfo)dlsym(RTLD_DEFAULT, "proc_pidinfo");
             record_reason(pid, query);
             record_exit_note(pid, query);
+            record_mux_exec(pid, query);
+            record_mux_usage(pid);
             errno = saved;
         }
     }

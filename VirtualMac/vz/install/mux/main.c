@@ -50,6 +50,14 @@ static MuxEntryResult mux_event(const char *stage, int error)
     return result;
 }
 
+// Positive evidence that this image reached an initializer, even if main's
+// private receipt never arrives. Do not touch either socket before main.
+__attribute__((constructor))
+static void record_before_main(void)
+{
+    mux_event("premain", 0);
+}
+
 // The optional descriptor is passed only to this child. A lost prefix must
 // never be followed by a result that might look like a new prefix.
 static int send_entry(int argc, char **argv)

@@ -127,7 +127,7 @@ HOST_EVENTS = {"begin", "spawn.ok", "start.fail", "wait", "cancel.request", "can
 RECEIPT_EVENTS = {"receipt.sent", "receipt.unavailable", "receipt.fail"}
 CHILD_EVENTS = RECEIPT_EVENTS | {
     "entry", "identity.ok", "identity.fail", "check.fail", "log.ready", "supervise.begin",
-    "mux.start", "mux.control", "mux.ready", "mux.wait", "mux.reason", "mux.diag",
+    "mux.start", "mux.control", "mux.ready", "mux.wait", "mux.reason", "mux.diag", "mux.startup",
     "installer.start", "installer.wait", "stop", "fail",
     "supervise.end", "trace.degraded",
 }
@@ -705,6 +705,72 @@ class MuxTests(unittest.TestCase):
                 self.assertEqual(read_event(pack(*trial(events, wait(1, "failure")))), "mux.ready")
                 self.assertEqual(classify(trial(ready + [cancel, stop, evidence], wait(), [cleanup])), "user.cancel")
                 self.assertEqual(classify(trial(ready + [evidence], wait(0, "success"), [complete])), "success")
+
+    def test_mux_premain_marker(self):
+        ordered(MUX, "static MuxEntryResult mux_event(", "errno = saved;",
+                "__attribute__((constructor))", "static void record_before_main(void)",
+                'mux_event("premain", 0);', "int main(", "send_entry(argc, argv)",
+                'mux_event("entry", 0);')
+        body = MUX.split("static void record_before_main(void)", 1)[1].split("}", 1)[0]
+        self.assertRegex(body, r'^\s*\{\s*mux_event\("premain", 0\);\s*$')
+        fmt, = re.findall(r'"(MUX1 p=%d stage=%s err=%d)\\n"', MUX)
+        marker = fmt % (78, "premain", 0)
+        self.assertEqual(prior_result(pack(marker)), ("none", None))
+        self.assertEqual(prior_result(pack(marker, "INSTALL_FAILED\tinstaller: Broken pipe")),
+                         ("failure", "supervisor"))
+        self.assertEqual(mux_receipt(b""), ("unobserved", "unknown"))
+
+    def test_startup_before_reap(self):
+        ordered(SUPERVISOR, 'muxPhase && !strcmp(muxPhase, "before")', "info.si_pid != pid",
+                "else {", "int saved = errno;", "record_exit_note(pid, query);",
+                "record_mux_exec(pid, query);", "record_mux_usage(pid);", "errno = saved;",
+                "waitpid(pid, &status, options)")
+        for call in ("record_mux_exec(pid, query);", "record_mux_usage(pid);"):
+            self.assertEqual(SUPERVISOR.count(call), 1)
+        ordered(SUPERVISOR, "MuxShortBSDInfo = 13", "MuxExecFlag = 0x4000",
+                "sizeof(MuxShortBSD) == 64", "offsetof(MuxShortBSD, flags) == 32",
+                "static void record_mux_exec(", "errno = 0;",
+                "query(pid, MuxShortBSDInfo, 1, &info, sizeof(info))", "count != (int)sizeof(info)",
+                "info.pid != (uint32_t)pid", "info.ppid != (uint32_t)getpid()",
+                "stage=bsd err=%d", "return;", "stage=bsd flags=0x%08x exec=%d",
+                "!!(info.flags & MuxExecFlag)")
+        ordered(SUPERVISOR, "static void record_mux_usage(", 'dlsym(RTLD_DEFAULT, "proc_pid_rusage")',
+                "struct rusage_info_v0 usage = {0};", "errno = 0;",
+                "query(pid, RUSAGE_INFO_V0,", "stage=usage user=%llu system=%llu pageins=%llu",
+                "usage.ri_user_time", "usage.ri_system_time", "usage.ri_pageins",
+                "return;", "stage=usage err=%d")
+        for func in ("record_mux_exec", "record_mux_usage"):
+            body = SUPERVISOR.split("static void " + func + "(", 1)[1].split("\n}", 1)[0]
+            self.assertNotRegex(body, r"\b(?:waitid|waitpid|kill|sleep|usleep|write|send)\(|ri_uuid|\.comm\b")
+            self.assertEqual(body.count("query("), 1)
+
+    def test_startup_replay(self):
+        self.assertIn("mux.startup", CHILD_EVENTS)
+        specs = re.findall(r'launcher_event\("(mux\.startup [^"]+)"', SUPERVISOR)
+        def render(prefix, *args):
+            fmt, = [s for s in specs if "stage=" + prefix in s]
+            return child(fmt.replace("%llu", "%d") % (78, *args))
+
+        bsd = [render("bsd err", e) for e in (1, 3, 78, 100)]
+        # XNU PROC_FLAG_INEXIT (4) alone must never be reported as PROC_FLAG_EXEC.
+        mask = int(re.search(r'MuxExecFlag = (0x[0-9a-fA-F]+)', SUPERVISOR)[1], 16)
+        for flags, expected in ((0, 0), (4, 0), (0x4000, 1), (0x4004, 1), (0x80000000, 0), (0xffffffff, 1)):
+            record = render("bsd flags", flags, int(bool(flags & mask)))
+            self.assertTrue(record.endswith(f"flags=0x{flags:08x} exec={expected}"))
+            bsd.append(record)
+        usage = [render("usage err", e) for e in (1, 3, 45, 78)]
+        usage += [render("usage user", *v) for v in ((0, 0, 0), (0, 7, 2), (5, 20, 0), (2**64 - 1,) * 3)]
+        for pair in product(bsd, usage):
+            with self.subTest(pair=pair):
+                self.assertTrue(all(len(pack(line)) < 256 for line in pair))
+                events = ok + [child("mux.start child=78"), child("mux.control stage=poll flags=17 err=32"),
+                               child("fail stage=mux.ready err=32"), child("mux.reason child=78 stage=basic err=2"),
+                               child("mux.reason child=78 stage=note flags=0x00000000 memory=0 cserror=0 decryptfail=0"),
+                               *pair, child("mux.wait child=78 phase=before sig=9"),
+                               child("mux.diag child=78 probe=ok entry=unobserved log=unknown err=0")]
+                self.assertEqual(read_event(pack(*trial(events, wait(1, "failure")))), "mux.ready")
+                self.assertEqual(classify(trial(ready + [cancel, stop, *pair], wait(), [cleanup])), "user.cancel")
+                self.assertEqual(classify(trial(ready + list(pair), wait(0, "success"), [complete])), "success")
 
     def test_reason_payload(self):
         def item(kind, data=b""):
