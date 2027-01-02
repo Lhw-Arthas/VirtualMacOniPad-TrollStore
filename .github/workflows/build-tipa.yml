@@ -1,7 +1,16 @@
 {
   "name": "Build VirtualMac 16GB TIPA",
   "on": {
-    "workflow_dispatch": {}
+    "workflow_dispatch": {
+      "inputs": {
+        "tag": {
+          "description": "Release tag (leave blank for nightly)",
+          "required": false,
+          "type": "string",
+          "default": "nightly"
+        }
+      }
+    }
   },
   "permissions": {
     "contents": "read"
@@ -186,6 +195,35 @@
             "if-no-files-found": "error",
             "compression-level": 0
           }
+        }
+      ],
+      "outputs": {
+        "tipa_id": "${{ steps.publish.outputs.artifact-id }}"
+      }
+    },
+    "publish-release": {
+      "needs": "build-tipa",
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 10,
+      "permissions": {
+        "actions": "read",
+        "contents": "write"
+      },
+      "concurrency": {
+        "group": "tipa-release-${{ inputs.tag || 'nightly' }}",
+        "cancel-in-progress": false
+      },
+      "steps": [
+        {
+          "name": "Publish the verified TIPA as a GitHub Release asset",
+          "shell": "bash",
+          "env": {
+            "GH_TOKEN": "${{ github.token }}",
+            "GH_REPO": "${{ github.repository }}",
+            "TIPA_ID": "${{ needs.build-tipa.outputs.tipa_id }}",
+            "RELEASE_TAG": "${{ inputs.tag || 'nightly' }}"
+          },
+          "run": "set -euo pipefail\ntag=\"$RELEASE_TAG\"\nif [[ -z \"${tag//[[:space:]]/}\" ]]; then tag=nightly; fi\nif [[ \"$tag\" == -* ]] || ! git check-ref-format \"refs/tags/$tag\"; then\n  echo '::error::Invalid release tag'\n  exit 1\nfi\n[[ \"$TIPA_ID\" =~ ^[0-9]+$ ]]\nfile=VirtualMac-16GB.tipa\ngh api \"repos/$GITHUB_REPOSITORY/actions/artifacts/$TIPA_ID/zip\" > artifact.zip\nunzip -p artifact.zip \"$file\" > \"$file\"\ntest -s \"$file\"\nif gh release view \"$tag\" --json id > /dev/null; then\n  gh release upload \"$tag\" \"$file\" --clobber\nelse\n  options=()\n  if [[ \"$tag\" == nightly ]]; then options+=(--prerelease --latest=false); fi\n  gh release create \"$tag\" \"$file\" --target \"$GITHUB_SHA\" --title \"VirtualMac $tag\" --notes \"VirtualMac 16GB TIPA\" \"${options[@]}\"\nfi\nif [[ \"$tag\" == nightly ]]; then\n  current=$(gh api \"repos/$GITHUB_REPOSITORY/git/ref/tags/nightly\" --jq .object.sha)\n  if [[ \"$current\" != \"$GITHUB_SHA\" ]]; then\n    gh api --method PATCH \"repos/$GITHUB_REPOSITORY/git/refs/tags/nightly\" -f sha=\"$GITHUB_SHA\" -F force=true --silent\n  fi\nfi\nencoded=$(jq -rn --arg tag \"$tag\" '$tag|@uri')\nurl=$(gh api \"repos/$GITHUB_REPOSITORY/releases/tags/$encoded\" --jq '.assets[] | select(.name == \"VirtualMac-16GB.tipa\") | .browser_download_url')\ntest -n \"$url\"\nprintf '## Release\\n\\n[Download VirtualMac-16GB.tipa](%s)\\n' \"$url\" >> \"$GITHUB_STEP_SUMMARY\""
         }
       ]
     }

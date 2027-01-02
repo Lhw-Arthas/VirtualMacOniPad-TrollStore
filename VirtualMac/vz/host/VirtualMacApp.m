@@ -3521,10 +3521,33 @@ static void VZWriteInstallationAttempt(NSString *attemptPath, NSString *state,
     }
     [record writeToFile:[attemptPath stringByAppendingPathComponent:@"Attempt.plist"] atomically:YES];
 }
+// Exercise the actual sender -> reader direction before handing off the socket.
+// '?' is outside the child alphabet. Never pass a pair with an undrained probe
+// to the launcher, and never count this host-only check as child evidence.
+static int VZProbeLauncherReceipt(int reader, int sender, const char **probe)
+{
+    char byte = 0;
+    *probe = "send.failed";
+    ssize_t n = send(sender, "?", 1, MSG_DONTWAIT);
+    if (n != 1)
+        return n < 0 ? errno : EIO;
+    *probe = "recv.failed";
+    n = recv(reader, &byte, 1, MSG_DONTWAIT);
+    if (n != 1)
+        return n < 0 ? errno : EIO;
+    if (byte != '?') {
+        *probe = "mismatch";
+        return EIO;
+    }
+    *probe = "ok";
+    return 0;
+}
+
 // Install only. Both originals close on exec. In the child the last spawn
 // action replaces the unused reader with a copy of the sender. Its number is
 // reserved by this socketpair, so no fixed fd or control-pipe slot is needed.
-static int VZAddLauncherReceipt(posix_spawn_file_actions_t *actions, int *sender, int *error)
+static int VZAddLauncherReceipt(posix_spawn_file_actions_t *actions, int *sender, int *error,
+                                const char **probe)
 {
     int pair[2];
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair)) {
@@ -3541,7 +3564,9 @@ static int VZAddLauncherReceipt(posix_spawn_file_actions_t *actions, int *sender
                setsockopt(pair[1], SOL_SOCKET, SO_NOSIGPIPE, &noPipe, sizeof(noPipe))) {
         *error = errno;
     } else {
-        *error = posix_spawn_file_actions_adddup2(actions, pair[1], pair[0]);
+        *error = VZProbeLauncherReceipt(pair[0], pair[1], probe);
+        if (!*error)
+            *error = posix_spawn_file_actions_adddup2(actions, pair[1], pair[0]);
         if (!*error) {
             *sender = pair[1];
             return pair[0];
@@ -3577,7 +3602,8 @@ static BOOL VZValidLauncherReceipt(const char *bytes, size_t count)
 // child events, not their timestamps. It is not an installation result.
 static void VZRecordLauncherReceipt(NSString *attemptID, NSString *attemptPath,
                                     pid_t process, pid_t changed, int fd, int setupError,
-                                    int waitError, int exitCode, int signalCode, const char *prior)
+                                    int waitError, int exitCode, int signalCode, const char *prior,
+                                    const char *probe)
 {
     char bytes[7] = {0}; // five possible stages and one overflow sentinel
     size_t count = 0;
@@ -3605,7 +3631,8 @@ static void VZRecordLauncherReceipt(NSString *attemptID, NSString *attemptPath,
         bytes[0] = 0;
     NSString *events = [NSString stringWithUTF8String:bytes];
     NSMutableDictionary *receipt = [NSMutableDictionary dictionaryWithDictionary:@{
-        @"Version": @1, @"Attempt": attemptID, @"PID": @(process), @"WaitPID": @(changed),
+        @"Version": @2, @"Attempt": attemptID, @"PID": @(process), @"WaitPID": @(changed),
+        @"HostProbe": [NSString stringWithUTF8String:probe],
         @"Prior": [NSString stringWithUTF8String:prior], @"Status": status,
         @"Events": events, @"Errno": @(error)
     }];
@@ -3616,8 +3643,8 @@ static void VZRecordLauncherReceipt(NSString *attemptID, NSString *attemptPath,
     else if (exitCode >= 0)
         receipt[@"ExitCode"] = @(exitCode);
     VZWriteInstallationAttempt(attemptPath, nil, @{@"LauncherReceipt": receipt});
-    printf("[VirtualMac] launcher receipt a=%s p=%d state=%s events=%s err=%d\n",
-           attemptID.UTF8String, process, status.UTF8String, count && bytes[0] ? bytes : "-", error);
+    printf("[VirtualMac] launcher receipt a=%s p=%d state=%s events=%s err=%d probe=%s\n",
+           attemptID.UTF8String, process, status.UTF8String, count && bytes[0] ? bytes : "-", error, probe);
 }
 
 - (BOOL)prefersStatusBarHidden
@@ -3914,6 +3941,7 @@ static void VZRecordLauncherReceipt(NSString *attemptID, NSString *attemptPath,
     // EOF on stdin tells the launcher to cancel only its own child.
     int control[2] = {-1, -1};
     int receiptFD = -1, receiptSender = -1, receiptError = 0;
+    const char *receiptProbe = "skipped";
     const char *startStage = "pipe";
     int result = pipe(control) == 0 ? 0 : errno;
     if (!result && fcntl(control[1], F_SETFD, FD_CLOEXEC) < 0) {
@@ -3928,7 +3956,7 @@ static void VZRecordLauncherReceipt(NSString *attemptID, NSString *attemptPath,
         if (!result && control[0] != STDIN_FILENO)
             result = posix_spawn_file_actions_addclose(&actions, control[0]);
         if (!result) {
-            receiptFD = VZAddLauncherReceipt(&actions, &receiptSender, &receiptError);
+            receiptFD = VZAddLauncherReceipt(&actions, &receiptSender, &receiptError, &receiptProbe);
             startStage = "spawn";
             result = VZSpawnBundledProcessWithReceipt(&process, VZInstallLauncher, &actions, arguments, receiptFD);
         }
@@ -3986,7 +4014,7 @@ static void VZRecordLauncherReceipt(NSString *attemptID, NSString *attemptPath,
             VZHostLauncherEvent(attemptID, "wait p=%d wait=%d prior=%s%s",
                 process, changed, prior, firstFailure);
         VZRecordLauncherReceipt(attemptID, attemptPath, process, changed, receiptFD, receiptError,
-                                waitError, exitCode, signalCode, prior);
+                                waitError, exitCode, signalCode, prior, receiptProbe);
         existing = existing ?: @"";
         if (exitCode != 0 || signalCode != 0 || changed != process ||
             ![existing containsString:@"INSTALL_SUCCEEDED"]) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static tests for the single-job TIPA workflow and diagnostic helpers."""
+"""Static tests for the TIPA build and release workflow and diagnostic helpers."""
 import json
 from pathlib import Path
 import runpy
@@ -22,16 +22,40 @@ class WorkflowTests(unittest.TestCase):
         cls.steps = cls.job["steps"]
         cls.by_id = {step["id"]: step for step in cls.steps if "id" in step}
 
-    def test_single_manual_macos_job(self):
+    def test_manual_macos_build(self):
         self.assertEqual(set(self.workflow), {"name", "on", "permissions", "jobs"})
-        self.assertEqual(self.workflow["on"], {"workflow_dispatch": {}})
+        self.assertEqual(set(self.workflow["on"]), {"workflow_dispatch"})
+        inputs = self.workflow["on"]["workflow_dispatch"]["inputs"]
+        self.assertEqual(set(inputs), {"tag"})
+        self.assertEqual(inputs["tag"]["type"], "string")
+        self.assertFalse(inputs["tag"]["required"])
+        self.assertEqual(inputs["tag"]["default"], "nightly")
+        self.assertNotIn("permissions", self.job)
         self.assertEqual(self.workflow["permissions"], {"contents": "read"})
-        self.assertEqual(set(self.workflow["jobs"]), {"build-tipa"})
+        self.assertEqual(set(self.workflow["jobs"]), {"build-tipa", "publish-release"})
         self.assertEqual(self.job["runs-on"], "macos-26")
         self.assertNotIn("needs", self.job)
         self.assertNotIn("uses", self.job)
         self.assertNotIn("strategy", self.job)
         self.assertEqual(len(self.by_id), len([step for step in self.steps if "id" in step]))
+
+    def test_release_from_verified_artifact(self):
+        release = self.workflow["jobs"]["publish-release"]
+        self.assertEqual(release["needs"], "build-tipa")
+        self.assertNotIn("if", release)  # default success gate
+        self.assertEqual(release["permissions"], {"actions": "read", "contents": "write"})
+        self.assertEqual(self.job["outputs"]["tipa_id"], "${{ steps.publish.outputs.artifact-id }}")
+        step, = release["steps"]
+        self.assertEqual(step["env"]["TIPA_ID"], "${{ needs.build-tipa.outputs.tipa_id }}")
+        self.assertEqual(step["env"]["RELEASE_TAG"], "${{ inputs.tag || 'nightly' }}")
+        script = step["run"]
+        self.assertNotIn("${{", script)
+        for text in ('git check-ref-format', 'actions/artifacts/$TIPA_ID/zip', 'file=VirtualMac-16GB.tipa',
+                     'unzip -p artifact.zip "$file"', 'test -s "$file"', 'gh release create "$tag" "$file"',
+                     '--target "$GITHUB_SHA"', 'gh release upload "$tag" "$file" --clobber',
+                     'git/refs/tags/nightly', '--prerelease', 'GITHUB_STEP_SUMMARY'):
+            self.assertIn(text, script)
+        self.assertNotIn("tipa-diagnostics", script)
 
     def test_stage_order_and_required_scripts(self):
         order = [step["id"] for step in self.steps if "id" in step]

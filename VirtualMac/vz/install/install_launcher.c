@@ -30,8 +30,17 @@ static void close_receipt(void)
 static void receipt_byte(char event)
 {
     int saved = errno;
-    if (receiptFD >= 0 && send(receiptFD, &event, 1, MSG_DONTWAIT) != 1)
-        close_receipt();
+    if (receiptFD >= 0) {
+        ssize_t n = send(receiptFD, &event, 1, MSG_DONTWAIT);
+        if (n != 1) {
+            int error = n < 0 ? errno : EIO;
+            close_receipt();
+            launcher_event("receipt.fail stage=send byte=%c err=%d", event, error);
+        } else if (event == 'E') {
+            // The local send succeeded. Only the host can confirm delivery.
+            launcher_event("receipt.sent byte=E");
+        }
+    }
     errno = saved;
 }
 
@@ -39,21 +48,34 @@ static void begin_receipt(void)
 {
     int saved = errno;
     const char *value = getenv(VZ_RECEIPT_ENV);
-    if (value) {
+    if (!value) {
+        // Also expected when the host has disabled the optional channel.
+        launcher_event("receipt.unavailable stage=env");
+    } else {
         char *end;
+        errno = 0;
         long fd = strtol(value, &end, 10);
-        int valid = *value >= '1' && *value <= '9' && !*end &&
+        int valid = !errno && *value >= '1' && *value <= '9' && !*end &&
                     fd > STDERR_FILENO && fd <= INT_MAX;
         unsetenv(VZ_RECEIPT_ENV);
         int noPipe = 0;
         socklen_t size = sizeof(noPipe);
-        if (valid) {
+        if (!valid) {
+            launcher_event("receipt.fail stage=parse err=%d", EINVAL);
+        } else {
             receiptFD = (int)fd;
-            if (fcntl(receiptFD, F_SETFD, FD_CLOEXEC) < 0 ||
-                getsockopt(receiptFD, SOL_SOCKET, SO_NOSIGPIPE, &noPipe, &size) || !noPipe)
+            if (fcntl(receiptFD, F_SETFD, FD_CLOEXEC) < 0) {
+                launcher_event("receipt.fail stage=fcntl err=%d", errno);
                 close_receipt();
-            else
+            } else if (getsockopt(receiptFD, SOL_SOCKET, SO_NOSIGPIPE, &noPipe, &size)) {
+                launcher_event("receipt.fail stage=getsockopt err=%d", errno);
+                close_receipt();
+            } else if (!noPipe) {
+                launcher_event("receipt.fail stage=nosigpipe err=%d", EINVAL);
+                close_receipt();
+            } else {
                 receipt_byte('E');
+            }
         }
     }
     errno = saved;
@@ -68,19 +90,21 @@ int launcher_event(const char *format, ...)
     return written;
 }
 
-static void begin_trace(void)
+// Mark main before touching the receipt environment or descriptor. Emit this
+// result on the socket only after E so the v1 prefix grammar stays intact.
+static char begin_trace(void)
 {
     int saved = errno;
+    char result = 'D';
     struct stat info;
     int flags = fcntl(STDERR_FILENO, F_GETFL);
     if (flags >= 0 && (flags & O_APPEND) && !fstat(STDERR_FILENO, &info) &&
         S_ISREG(info.st_mode) && info.st_nlink == 1) {
         traceFD = STDERR_FILENO;
-        receipt_byte(launcher_event("entry") ? 'W' : 'F');
-    } else {
-        receipt_byte('D');
+        result = launcher_event("entry") ? 'W' : 'F';
     }
     errno = saved;
+    return result;
 }
 
 // Keep the inherited app log separate from Installer.install.log. There are
@@ -181,8 +205,9 @@ int main(int argc, char **argv)
 {
     bool deleting = argc == 3 && !strcmp(argv[1], "--delete-artifact");
     if (!deleting) {
+        char entry = begin_trace();
         begin_receipt();
-        begin_trace();
+        receipt_byte(entry);
     }
     if (geteuid() != 0 || getegid() != 0) {
         receipt_byte('J');

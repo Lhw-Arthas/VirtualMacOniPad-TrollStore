@@ -2,7 +2,11 @@
 """Offline source and synthetic trace checks. Does not run the app or need a device archive."""
 from itertools import product
 from pathlib import Path
+import os
 import re
+import socket
+import subprocess
+import sys
 import unittest
 
 VZ = Path(__file__).resolve().parents[1] / "vz"
@@ -118,9 +122,12 @@ class SourceTests(unittest.TestCase):
 # exactly one owner. Match child records inside the host's attempt window, even
 # when the child writes entry before the host reports spawn success.
 HOST_EVENTS = {"begin", "spawn.ok", "start.fail", "wait", "cancel.request", "cancel.cleanup", "complete"}
-CHILD_EVENTS = {"entry", "identity.ok", "identity.fail", "check.fail", "log.ready", "supervise.begin",
-                "mux.start", "mux.ready", "installer.start", "installer.wait", "stop", "fail",
-                "supervise.end", "trace.degraded"}
+RECEIPT_EVENTS = {"receipt.sent", "receipt.unavailable", "receipt.fail"}
+CHILD_EVENTS = RECEIPT_EVENTS | {
+    "entry", "identity.ok", "identity.fail", "check.fail", "log.ready", "supervise.begin",
+    "mux.start", "mux.ready", "installer.start", "installer.wait", "stop", "fail",
+    "supervise.end", "trace.degraded",
+}
 
 
 def classify(lines, attempt="A"):
@@ -135,7 +142,9 @@ def classify(lines, attempt="A"):
         row = dict(pair.split("=") for pair in pairs)
         event = row.get("ev")
         if (len(row) != len(pairs) or event not in (HOST_EVENTS if "a" in row else CHILD_EVENTS)
-                or (event in {"start.fail", "check.fail", "fail", "stop"} and "stage" not in row)
+                or (event in {"start.fail", "check.fail", "fail", "stop", "receipt.fail", "receipt.unavailable"}
+                    and "stage" not in row)
+                or (event == "receipt.sent" and row.get("byte") != "E")
                 or (event not in {"start.fail", "begin"} and not re.fullmatch(r"[1-9]\d*", row.get("p", "")))):
             damaged.append(i)
             continue
@@ -167,6 +176,8 @@ def classify(lines, attempt="A"):
         where = "unknown"
         if any(row["ev"] == "entry" for row in rows):
             where = "entry"
+        elif rows and all(row["ev"] in RECEIPT_EVENTS for row in rows):
+            where = "receipt"
         elif rows:
             where = "later"
         elif begin and spawn and begin.get("sink") == "ok" and not any(start < i < end for i in damaged):
@@ -379,11 +390,17 @@ def marker_cases():
 
 
 def check_receipt_sources(app, launcher, spawn, env):
+    ordered(app, "static int VZProbeLauncherReceipt", '*probe = "send.failed"',
+            'send(sender, "?", 1, MSG_DONTWAIT)', "if (n != 1)", "return n < 0 ? errno : EIO",
+            '*probe = "recv.failed"', "recv(reader, &byte, 1, MSG_DONTWAIT)",
+            "if (n != 1)", "return n < 0 ? errno : EIO", "if (byte != '?')",
+            '*probe = "mismatch"', "return EIO", '*probe = "ok"', "return 0;")
     ordered(app, "static int VZAddLauncherReceipt", "socketpair(AF_UNIX, SOCK_STREAM",
             "pair[0] <= STDERR_FILENO || pair[1] <= STDERR_FILENO",
             "pair[0], F_SETFD, FD_CLOEXEC", "pair[1], F_SETFD, FD_CLOEXEC",
             "pair[0], F_SETFL, O_NONBLOCK", "pair[1], F_SETFL, O_NONBLOCK",
-            "SO_NOSIGPIPE", "adddup2(actions, pair[1], pair[0])", "*sender = pair[1]",
+            "SO_NOSIGPIPE", "*error = VZProbeLauncherReceipt(pair[0], pair[1], probe);",
+            "if (!*error)", "adddup2(actions, pair[1], pair[0])", "if (!*error)", "*sender = pair[1]",
             "return pair[0]", "close(pair[0])", "close(pair[1])", "return -1")
     ordered(app, 'if (!state && !record[@"State"]) return;', "if (state)", 'record[@"State"] = state',
             'record[@"UpdatedAt"]',
@@ -393,20 +410,22 @@ def check_receipt_sources(app, launcher, spawn, env):
             "close(fd)", 'changed != process) status = @"wait.error"', 'fd < 0) status = @"disabled"',
             '!VZValidLauncherReceipt(bytes, count)) status = @"conflict"',
             '!eof) status = count ? @"partial" : @"unknown"', 'count ? @"received" : @"empty"',
-            'bytes[0] = 0', '@"Attempt": attemptID', '@"PID": @(process)', '@"WaitPID": @(changed)',
+            'bytes[0] = 0', '@"Version": @2', '@"Attempt": attemptID', '@"PID": @(process)', '@"WaitPID": @(changed)',
+            '@"HostProbe": [NSString stringWithUTF8String:probe]',
             '@"Prior": [NSString stringWithUTF8String:prior]', "if (changed != process)",
             'receipt[@"WaitError"] = @(waitError)', 'else if (signalCode)',
             'receipt[@"Signal"] = @(signalCode)', 'else if (exitCode >= 0)',
             'receipt[@"ExitCode"] = @(exitCode)',
             'VZWriteInstallationAttempt(attemptPath, nil, @{@"LauncherReceipt": receipt})',
-            'printf("[VirtualMac] launcher receipt')
+            'printf("[VirtualMac] launcher receipt', "err=%d probe=%s", "error, probe);")
     flow = app[app.index("NSString *attemptID = NSUUID.UUID.UUIDString;"):]
-    ordered(flow, "control[0], STDIN_FILENO", "receiptFD = VZAddLauncherReceipt(",
+    ordered(flow, 'const char *receiptProbe = "skipped"', "control[0], STDIN_FILENO",
+            "receiptFD = VZAddLauncherReceipt(&actions, &receiptSender, &receiptError, &receiptProbe);",
             "VZSpawnBundledProcessWithReceipt(", "close(receiptSender)",
             "if (result && receiptFD >= 0)", "close(receiptFD)", '"spawn.ok p=%d"',
             "waitpid(process,", "VZLauncherPriorResult(existing,", '"wait p=%d wait=%d sig=',
             "VZRecordLauncherReceipt(attemptID, attemptPath, process, changed, receiptFD, receiptError,",
-            "waitError, exitCode, signalCode, prior)",
+            "waitError, exitCode, signalCode, prior, receiptProbe)",
             r"INSTALL_FAILED\tlauncher exited", "self.installationProcess = 0", '"cancel.cleanup')
     ordered(spawn, "VZSpawnBundledProcessWithReceipt(pid, process, actions, argv, -1)",
             "sizeof(keys[0]) + 2", "process == VZInstallLauncher && receiptFD > STDERR_FILENO",
@@ -414,14 +433,24 @@ def check_receipt_sources(app, launcher, spawn, env):
     if 'getenv(VZ_RECEIPT_ENV)' in spawn or 'setenv(VZ_RECEIPT_ENV' in app:
         raise AssertionError("receipt must be per spawn")
     ordered(env, "written = write(fd, line, count) == (ssize_t)count", "errno = saved", "return written")
-    ordered(launcher, "send(receiptFD, &event, 1, MSG_DONTWAIT) != 1", "close_receipt()",
-            "static void begin_receipt", "getenv(VZ_RECEIPT_ENV)", "fd > STDERR_FILENO",
-            "unsetenv(VZ_RECEIPT_ENV)", "fcntl(receiptFD, F_SETFD, FD_CLOEXEC)",
-            "getsockopt(receiptFD, SOL_SOCKET, SO_NOSIGPIPE", "receipt_byte('E')",
+    ordered(launcher, "static void receipt_byte", "if (receiptFD >= 0)",
+            "send(receiptFD, &event, 1, MSG_DONTWAIT)", "if (n != 1)",
+            "int error = n < 0 ? errno : EIO", "close_receipt();",
+            'launcher_event("receipt.fail stage=send byte=%c err=%d", event, error)',
+            "else if (event == 'E')", 'launcher_event("receipt.sent byte=E")', "errno = saved",
+            "static void begin_receipt", "getenv(VZ_RECEIPT_ENV)", "if (!value)",
+            'launcher_event("receipt.unavailable stage=env")', "fd > STDERR_FILENO",
+            "unsetenv(VZ_RECEIPT_ENV)", "if (!valid)", "receipt.fail stage=parse",
+            "fcntl(receiptFD, F_SETFD, FD_CLOEXEC)", "receipt.fail stage=fcntl", "close_receipt()",
+            "getsockopt(receiptFD, SOL_SOCKET, SO_NOSIGPIPE", "receipt.fail stage=getsockopt",
+            "close_receipt()", "if (!noPipe)", "receipt.fail stage=nosigpipe", "close_receipt()",
+            "receipt_byte('E')", "errno = saved",
             "int written = VZWriteLauncherEvent", "return written",
-            """receipt_byte(launcher_event("entry") ? 'W' : 'F')""", "receipt_byte('D')",
+            "static char begin_trace", "char result = 'D'", """result = launcher_event("entry") ? 'W' : 'F'""",
+            "errno = saved", "return result",
             "static int check_failure", "receipt_byte('P')", "int main(",
-            '"--delete-artifact"', "if (!deleting) {", "begin_receipt();", "begin_trace();",
+            '"--delete-artifact"', "if (!deleting) {", "char entry = begin_trace();", "begin_receipt();",
+            "receipt_byte(entry);",
             "geteuid()", "receipt_byte('J')", "return 1", "receipt_byte('I')",
             "dup2(log, STDERR_FILENO)", "receipt_byte('L')", "receipt_byte('S')",
             "close_receipt();", "supervise_restore(tool, args)")
@@ -440,7 +469,15 @@ class ReceiptTests(unittest.TestCase):
                              (0, 'receipt[@"Signal"] = @(signalCode)'), (0, "else if (exitCode >= 0)"),
                              (1, "unsetenv(VZ_RECEIPT_ENV)"), (1, "receipt_byte('E')"),
                              (1, "MSG_DONTWAIT"), (1, "close_receipt();"),
-                             (2, "receiptFD > STDERR_FILENO"), (3, "== (ssize_t)count")]:
+                             (2, "receiptFD > STDERR_FILENO"), (3, "== (ssize_t)count"),
+                             (0, 'send(sender, "?", 1, MSG_DONTWAIT)'), (0, "if (byte != '?')"),
+                             (0, "recv(reader, &byte, 1, MSG_DONTWAIT)"), (0, "if (!*error)"),
+                             (0, "VZProbeLauncherReceipt(pair[0], pair[1], probe)"), (0, '@"HostProbe"'),
+                             (0, 'const char *receiptProbe = "skipped"'), (0, "probe=%s"),
+                             (1, "char entry = begin_trace();"), (1, "receipt_byte(entry);"),
+                             (1, "receipt.unavailable"), (1, "receipt.sent byte=E"),
+                             *((1, "receipt.fail stage=" + s) for s in
+                               ("parse", "fcntl", "getsockopt", "nosigpipe", "send"))]:
             with self.subTest(token=token):
                 bad = originals.copy()
                 self.assertIn(token, bad[index])
@@ -474,8 +511,49 @@ class ReceiptTests(unittest.TestCase):
         for n in range(6):
             for seq in product("EWDFIJLSP", repeat=n):
                 self.assertEqual(accepts(seq), "".join(seq) in valid, seq)
-        for seq in ("E\0", "EWX", "EWILSS", "W", "EWIJP"):
+        for seq in ("E\0", "EWX", "EWILSS", "W", "EWIJP", "?", "?E", "E?"):
             self.assertFalse(accepts(seq))
+
+    def test_probe_isolation(self):
+        # Exercise handoff to a Python writer, not the iPadOS spawn actions.
+        # Windows socketpair emulates the transport over TCP. Keep this test
+        # offline with an anonymous pipe there and a Unix socketpair on POSIX.
+        marker, = re.findall(r'send\(sender, "(.)", 1, MSG_DONTWAIT\)', APP)
+        for events in (b"", b"E", b"EW", b"EDJ", b"EFIP", b"EWILP", b"EWILS"):
+            if os.name == "nt":
+                r, w = os.pipe()
+            else:
+                left, right = socket.socketpair(socket.AF_UNIX)
+                r, w = left.detach(), right.detach()
+            with self.subTest(events=events), os.fdopen(r, "rb", buffering=0) as reader:
+                with os.fdopen(w, "wb", buffering=0) as sender:
+                    self.assertEqual(sender.write(marker.encode("ascii")), 1)
+                    self.assertEqual(reader.read(1), b"?")
+                    subprocess.run([sys.executable, "-I", "-B", "-S", "-c",
+                                    "import sys; sys.stdout.buffer.write(sys.argv[1].encode('ascii'))",
+                                    events.decode("ascii")], stdout=sender, check=True, timeout=10)
+                self.assertEqual(reader.read(), events)
+
+    def test_receipt_diagnostics(self):
+        # Use the actual launcher formats. These describe telemetry failures,
+        # never an installer error, a user action or a successful host read.
+        formats = re.findall(r'launcher_event\("(receipt\.[^"]+)"', LAUNCHER)
+        self.assertEqual(len(formats), 7)
+        for fmt in formats:
+            args = ("E", 32) if "%c" in fmt else (9,) if "%d" in fmt else ()
+            line = child(fmt % args)
+            with self.subTest(event=line):
+                self.assertEqual(classify([begin, entry, line, spawn, wait(sig=9)]), "signal.9.entry")
+                self.assertEqual(classify(trial([line], wait(sig=9))), "signal.9.receipt")
+                self.assertEqual(classify(trial([line.replace("p=77", "p=78")], wait(sig=9))),
+                                 "signal.9.no-record")
+                self.assertEqual(classify([line, begin, spawn, wait(sig=9), line]), "signal.9.no-record")
+                self.assertEqual(classify(trial([entry, line, child("identity.fail", "rc=1")])), "identity")
+                self.assertEqual(classify(trial([entry, line, early], wait(1, "failure"))), "mux.probe")
+                self.assertEqual(classify(trial([entry, line, cancel, stop], wait(), [cleanup])), "user.cancel")
+                self.assertEqual(classify(trial([entry, line], wait(0, "success"), [complete])), "success")
+        for damaged in ("receipt.sent", "receipt.sent byte=W", "receipt.fail", "receipt.unavailable"):
+            self.assertEqual(classify(trial([child(damaged)], wait(sig=9))), "signal.9.unknown")
 
     def test_existing_outcomes(self):
         for item in [*cases(), *edge_cases()]:
