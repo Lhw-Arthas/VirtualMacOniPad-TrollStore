@@ -41,6 +41,7 @@ need_file "$VZ_REPO_ROOT/vz/host/VZTrackpadScrollBridge.m"
 need_file "$VZ_REPO_ROOT/vz/host/VZGuestTools.m"
 need_file "$VZ_REPO_ROOT/vz/host/VZGuestRuntimePolicy.m"
 need_file "$VZ_REPO_ROOT/vz/host/VZVMLibraryViewController.m"
+need_file "$VZ_REPO_ROOT/vz/host/VZIPSWDownload.m"
 need_file "$VZ_REPO_ROOT/vz/host/VirtualMacApp.m"
 need_file "$VZ_REPO_ROOT/vz/host/virtualmac_diagnostics_main.m"
 need_file "$VZ_REPO_ROOT/vz/host/vzxpchook.m"
@@ -128,6 +129,7 @@ xcrun --sdk iphoneos clang \
     "$VZ_REPO_ROOT/vz/host/VZSettingsViewController.m" \
     "$VZ_REPO_ROOT/vz/host/VZTrackpadScrollBridge.m" \
     "$VZ_REPO_ROOT/vz/host/VZVMLibraryViewController.m" \
+    "$VZ_REPO_ROOT/vz/host/VZIPSWDownload.m" \
     "$VZ_REPO_ROOT/vz/host/VZNativeTouchIdentity.m" \
     "$VZ_REPO_ROOT/vz/host/VZNativeTouchContacts.m" \
     "$VZ_REPO_ROOT/vz/host/VZNativeTouchInput.m" \

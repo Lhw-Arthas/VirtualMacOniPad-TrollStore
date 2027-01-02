@@ -39,6 +39,7 @@
 "Cancel Installation" = "Batal Pemasangan";
 "Cancel Installation?" = "Batal Pemasangan?";
 "Cellular" = "Selular";
+"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time." = "Pilih 2–32 permintaan serentak untuk muat turun IPSW baharu. Jika dinyahaktifkan atau tidak disokong, hanya satu permintaan dihantar pada satu masa.";
 "Choose a Different Version" = "Pilih Versi Lain";
 "Choose a macOS IPSW restore image." = "Pilih imej pemulihan IPSW macOS.";
 "Choose a name for this Virtual Mac." = "Pilih nama untuk Mac maya ini.";
@@ -46,6 +47,7 @@
 "Choose whether Virtual Mac opens its library or starts a Virtual Mac." = "Pilih sama ada Virtual Mac membuka pustakanya atau memulakan Mac Maya.";
 "Compatibility" = "Keserasian";
 "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed." = "Peranti Mac maya lengkap dan imej pemulihan di luar Mac maya tidak akan dipadam.";
+"Concurrent requests" = "Permintaan serentak";
 "Configuration failed: %@" = "Konfigurasi gagal: %@";
 "Configure %@" = "Konfigurasikan %@";
 "Continue" = "Teruskan";
@@ -173,6 +175,7 @@
 "OpenGL Acceleration requires macOS Sonoma or later." = "Pecutan OpenGL memerlukan macOS Sonoma atau lebih baharu.";
 "Options" = "Pilihan";
 "Out of Video Memory" = "Memori Video Kehabisan";
+"Parallel IPSW Downloads" = "Muat Turun IPSW Selari";
 "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Selama lebih sedekad, orang ramai mengimpikan macOS dijalankan pada iPad. Hari ini, impian itu menjadi kenyataan. Cipta Mac maya untuk bermula.";
 "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Selama lebih sedekad, orang ramai mengimpikan untuk membawa macOS ke mana sahaja mereka pergi. Hari ini, impian itu menjadi kenyataan. Cipta Mac maya untuk bermula.";
 "Pixels Per Inch" = "Piksel Per Inci";
@@ -267,6 +270,7 @@
 "Touch" = "Sentuhan";
 "Touch and Hold Right Click" = "Sentuh dan Tahan untuk Klik Kanan";
 "Touch and Hold to Secondary Click" = "Sentuh dan Tahan untuk Klik Sekunder";
+"TrollStore Port By" = "Adaptasi TrollStore oleh";
 "Turn Off Virtual Mac Guest Tools?" = "Matikan Alat Tetamu Virtual Mac?";
 "Two Finger Tap Right Click" = "Ketik Dua Jari untuk Klik Kanan";
 "Two Finger Tap to Secondary Click" = "Ketik Dua Jari untuk Klik Sekunder";

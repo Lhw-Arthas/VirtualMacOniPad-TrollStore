@@ -11,6 +11,8 @@ NSString * const VZMultitaskingGestureSuppressionKey = @"MultitaskingGestureSupp
 NSString * const VZHomeIndicatorSuppressionKey = @"HomeIndicatorSuppression";
 NSString * const VZShowStatusLabelKey = @"ShowDebugStatusOverlay";
 NSString * const VZAutoDeleteRestoreImageKey = @"AutoDeleteRestoreImage";
+NSString * const VZIPSWParallelDownloadsKey = @"IPSWParallelDownloads";
+NSString * const VZIPSWConcurrencyKey = @"IPSWDownloadConcurrency";
 NSString * const VZHUDVisibilityKey = @"HUDVisibility";
 NSString * const VZHUDCornerKey = @"HUDCorner";
 NSString * const VZExternalDisplayEnabledKey = @"ExternalDisplayEnabled";
@@ -79,6 +81,8 @@ static CFStringRef const VZSettingsDarwinNotification =
         VZHomeIndicatorSuppressionKey: @YES,
         VZShowStatusLabelKey: @NO,
         VZAutoDeleteRestoreImageKey: @YES,
+        VZIPSWParallelDownloadsKey: @YES,
+        VZIPSWConcurrencyKey: @(VZIPSWDefaultConcurrency).stringValue,
         VZHUDVisibilityKey: @"always",
         VZHUDCornerKey: @"bottom-right",
         VZExternalDisplayEnabledKey: @NO,
@@ -173,6 +177,22 @@ static CFStringRef const VZSettingsDarwinNotification =
 }
 
 @end
+
+BOOL VZIPSWParallelDownloadsEnabled(void)
+{
+    return [VZAppSettings.sharedSettings boolForKey:VZIPSWParallelDownloadsKey];
+}
+
+NSUInteger VZIPSWDownloadConcurrency(void)
+{
+    if (!VZIPSWParallelDownloadsEnabled())
+        return 1;
+    NSString *value = [VZAppSettings.sharedSettings stringForKey:VZIPSWConcurrencyKey];
+    NSInteger count = value.integerValue;
+    if (count < 2 || ![value isEqualToString:@(count).stringValue])
+        return VZIPSWDefaultConcurrency;
+    return (NSUInteger)MIN(count, VZIPSWMaxConcurrency);
+}
 
 BOOL VZConsumeDebugLoggingForBoot(void)
 {

@@ -12,6 +12,9 @@ FOUNDATION_EXPORT NSString * const VZMultitaskingGestureSuppressionKey;
 FOUNDATION_EXPORT NSString * const VZHomeIndicatorSuppressionKey;
 FOUNDATION_EXPORT NSString * const VZShowStatusLabelKey;
 FOUNDATION_EXPORT NSString * const VZAutoDeleteRestoreImageKey;
+FOUNDATION_EXPORT NSString * const VZIPSWParallelDownloadsKey;
+FOUNDATION_EXPORT NSString * const VZIPSWConcurrencyKey;
+enum { VZIPSWDefaultConcurrency = 4, VZIPSWMaxConcurrency = 32 };
 FOUNDATION_EXPORT NSString * const VZHUDVisibilityKey;
 FOUNDATION_EXPORT NSString * const VZHUDCornerKey;
 FOUNDATION_EXPORT NSString * const VZExternalDisplayEnabledKey;
@@ -35,6 +38,8 @@ FOUNDATION_EXPORT NSString * const VZDebugLoggingModeOff;
 FOUNDATION_EXPORT NSString * const VZDebugLoggingModeNextBoot;
 FOUNDATION_EXPORT NSString * const VZDebugLoggingModeAlways;
 
+BOOL VZIPSWParallelDownloadsEnabled(void);
+NSUInteger VZIPSWDownloadConcurrency(void);
 BOOL VZConsumeDebugLoggingForBoot(void);
 void VZEnableDebugLoggingForNextBoot(void);
 

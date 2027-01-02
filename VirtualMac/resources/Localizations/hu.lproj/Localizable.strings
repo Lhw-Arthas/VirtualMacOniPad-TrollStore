@@ -39,6 +39,7 @@
 "Cancel Installation" = "Telepítés megszakítása";
 "Cancel Installation?" = "Megszakítja a telepítést?";
 "Cellular" = "Mobilhálózat";
+"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time." = "Új IPSW-letöltésekhez 2–32 egyidejű kérés választható. Kikapcsolva vagy támogatás hiányában egyszerre egy kérés indul.";
 "Choose a Different Version" = "Másik verzió kiválasztása";
 "Choose a macOS IPSW restore image." = "Válasszon egy macOS IPSW-visszaállítási lemezképet.";
 "Choose a name for this Virtual Mac." = "Adjon nevet ennek a virtuális Macnek.";
@@ -46,6 +47,7 @@
 "Choose whether Virtual Mac opens its library or starts a Virtual Mac." = "Válassza ki, hogy a Virtual Mac a könyvtárat nyissa meg, vagy elindítson egy virtuális Macet.";
 "Compatibility" = "Kompatibilitás";
 "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed." = "A kész virtuális Macek és a Virtual Macen kívüli helyreállítási lemezképek nem lesznek eltávolítva.";
+"Concurrent requests" = "Egyidejű kérések";
 "Configuration failed: %@" = "Sikertelen konfiguráció: %@";
 "Configure %@" = "%@ konfigurálása";
 "Continue" = "Folytatás";
@@ -173,6 +175,7 @@
 "OpenGL Acceleration requires macOS Sonoma or later." = "Az OpenGL-gyorsításhoz macOS Sonoma vagy újabb szükséges.";
 "Options" = "Beállítások";
 "Out of Video Memory" = "Elfogyott a videomemória";
+"Parallel IPSW Downloads" = "Párhuzamos IPSW-letöltés";
 "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Az emberek több mint egy évtizede álmodnak arról, hogy macOS-t futtassanak iPaden. Ma ez az álom valóra válik. Első lépésként hozzon létre egy virtuális Macet.";
 "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Az emberek több mint egy évtizede álmodnak arról, hogy bárhová magukkal vihessék a macOS-t. Ma ez az álom valóra válik. Első lépésként hozzon létre egy virtuális Macet.";
 "Pixels Per Inch" = "Képpont hüvelykenként";
@@ -267,6 +270,7 @@
 "Touch" = "Érintés";
 "Touch and Hold Right Click" = "Hosszan érintés jobb kattintásként";
 "Touch and Hold to Secondary Click" = "Érintse meg és tartsa lenyomva a másodlagos kattintáshoz";
+"TrollStore Port By" = "A TrollStore-port készítője";
 "Turn Off Virtual Mac Guest Tools?" = "Kikapcsolja a Virtual Mac vendégeszközeit?";
 "Two Finger Tap Right Click" = "Kétujjas koppintás jobb kattintásként";
 "Two Finger Tap to Secondary Click" = "Kétujjas érintés a másodlagos kattintáshoz";

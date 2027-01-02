@@ -39,6 +39,7 @@
 "Cancel Installation" = "설치 취소";
 "Cancel Installation?" = "설치를 취소하시겠습니까?";
 "Cellular" = "셀룰러";
+"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time." = "새 IPSW 다운로드에 사용할 동시 요청 수를 2~32개로 설정하세요. 이 옵션이 꺼져 있거나 서버가 지원하지 않으면 한 번에 하나씩 요청합니다.";
 "Choose a Different Version" = "다른 버전 선택";
 "Choose a macOS IPSW restore image." = "macOS IPSW 복원 이미지를 선택하십시오.";
 "Choose a name for this Virtual Mac." = "이 가상 Mac의 이름을 선택하십시오.";
@@ -46,6 +47,7 @@
 "Choose whether Virtual Mac opens its library or starts a Virtual Mac." = "가상 Mac을 열 때 보관함을 표시할지 가상 Mac을 시작할지 선택하십시오.";
 "Compatibility" = "호환성";
 "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed." = "완료된 가상 Mac과 가상 Mac 폴더 외부의 복원 이미지는 삭제되지 않습니다.";
+"Concurrent requests" = "동시 요청 수";
 "Configuration failed: %@" = "구성 실패: %@";
 "Configure %@" = "%@ 구성";
 "Continue" = "계속";
@@ -173,6 +175,7 @@
 "OpenGL Acceleration requires macOS Sonoma or later." = "OpenGL 가속을 사용하려면 macOS Sonoma 이후 버전이 필요합니다.";
 "Options" = "옵션";
 "Out of Video Memory" = "비디오 메모리 부족";
+"Parallel IPSW Downloads" = "IPSW 병렬 다운로드";
 "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "10년 넘게 사람들은 iPad에서 macOS를 실행하는 것을 꿈꿔 왔습니다. 오늘 그 꿈이 이루어집니다. 가상 Mac을 생성하여 시작하십시오.";
 "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "사람들은 10년 넘게 어디서나 macOS를 사용하는 꿈을 꾸어 왔습니다. 오늘, 그 꿈이 현실이 됩니다. 시작하려면 가상 Mac을 생성하세요.";
 "Pixels Per Inch" = "인치당 픽셀";
@@ -267,6 +270,7 @@
 "Touch" = "터치";
 "Touch and Hold Right Click" = "길게 터치하여 오른쪽 클릭";
 "Touch and Hold to Secondary Click" = "길게 터치하여 보조 클릭";
+"TrollStore Port By" = "TrollStore 버전 이식자";
 "Turn Off Virtual Mac Guest Tools?" = "Virtual Mac 게스트 도구를 끄겠습니까?";
 "Two Finger Tap Right Click" = "두 손가락 탭으로 오른쪽 클릭";
 "Two Finger Tap to Secondary Click" = "두 손가락 탭으로 보조 클릭";

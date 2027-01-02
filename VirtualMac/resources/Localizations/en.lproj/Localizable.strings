@@ -39,6 +39,7 @@
 "Cancel Installation" = "Cancel Installation";
 "Cancel Installation?" = "Cancel Installation?";
 "Cellular" = "Cellular";
+"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time." = "Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time.";
 "Choose a Different Version" = "Choose a Different Version";
 "Choose a macOS IPSW restore image." = "Choose a macOS IPSW restore image.";
 "Choose a name for this Virtual Mac." = "Choose a name for this Virtual Mac.";
@@ -46,6 +47,7 @@
 "Choose whether Virtual Mac opens its library or starts a Virtual Mac." = "Choose whether Virtual Mac opens its library or starts a Virtual Mac.";
 "Compatibility" = "Compatibility";
 "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed." = "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed.";
+"Concurrent requests" = "Concurrent requests";
 "Configuration failed: %@" = "Configuration failed: %@";
 "Configure %@" = "Configure %@";
 "Continue" = "Continue";
@@ -173,6 +175,7 @@
 "OpenGL Acceleration requires macOS Sonoma or later." = "OpenGL Acceleration requires macOS Sonoma or later.";
 "Options" = "Options";
 "Out of Video Memory" = "Out of Video Memory";
+"Parallel IPSW Downloads" = "Parallel IPSW Downloads";
 "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started.";
 "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started.";
 "Pixels Per Inch" = "Pixels Per Inch";
@@ -267,6 +270,7 @@
 "Touch" = "Touch";
 "Touch and Hold Right Click" = "Touch and Hold Right Click";
 "Touch and Hold to Secondary Click" = "Touch and Hold to Secondary Click";
+"TrollStore Port By" = "TrollStore Port By";
 "Turn Off Virtual Mac Guest Tools?" = "Turn Off Virtual Mac Guest Tools?";
 "Two Finger Tap Right Click" = "Two Finger Tap Right Click";
 "Two Finger Tap to Secondary Click" = "Two Finger Tap to Secondary Click";

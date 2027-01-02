@@ -39,6 +39,7 @@
 "Cancel Installation" = "Hủy cài đặt";
 "Cancel Installation?" = "Hủy cài đặt?";
 "Cellular" = "Di động";
+"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time." = "Chọn 2–32 yêu cầu đồng thời cho các lượt tải IPSW mới. Khi tắt hoặc máy chủ không hỗ trợ, mỗi lần chỉ gửi một yêu cầu.";
 "Choose a Different Version" = "Chọn phiên bản khác";
 "Choose a macOS IPSW restore image." = "Chọn ảnh khôi phục IPSW của macOS.";
 "Choose a name for this Virtual Mac." = "Chọn tên cho máy Mac ảo này.";
@@ -46,6 +47,7 @@
 "Choose whether Virtual Mac opens its library or starts a Virtual Mac." = "Chọn mở thư viện hay khởi động một máy Mac ảo khi mở Virtual Mac.";
 "Compatibility" = "Khả năng tương thích";
 "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed." = "Các máy Mac ảo hoàn chỉnh và ảnh khôi phục nằm ngoài Virtual Mac sẽ không bị xóa.";
+"Concurrent requests" = "Yêu cầu đồng thời";
 "Configuration failed: %@" = "Cấu hình không thành công: %@";
 "Configure %@" = "Định cấu hình %@";
 "Continue" = "Tiếp tục";
@@ -173,6 +175,7 @@
 "OpenGL Acceleration requires macOS Sonoma or later." = "Tăng tốc OpenGL yêu cầu macOS Sonoma trở lên.";
 "Options" = "Tùy chọn";
 "Out of Video Memory" = "Đã hết bộ nhớ video";
+"Parallel IPSW Downloads" = "Tải IPSW song song";
 "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Trong hơn một thập kỷ, mọi người đã mơ ước chạy macOS trên iPad. Hôm nay, giấc mơ đó đã thành hiện thực. Hãy tạo một Máy Mac ảo để bắt đầu.";
 "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Trong hơn một thập kỷ, mọi người đã mơ ước có thể mang macOS theo mình đến bất cứ đâu. Hôm nay, giấc mơ đó trở thành hiện thực. Hãy tạo một máy Mac ảo để bắt đầu.";
 "Pixels Per Inch" = "Pixel trên mỗi inch";
@@ -267,6 +270,7 @@
 "Touch" = "Cảm ứng";
 "Touch and Hold Right Click" = "Chạm và giữ để nhấp chuột phải";
 "Touch and Hold to Secondary Click" = "Chạm và giữ cho lần nhấp phụ";
+"TrollStore Port By" = "Người chuyển bản TrollStore";
 "Turn Off Virtual Mac Guest Tools?" = "Tắt công cụ máy khách Virtual Mac?";
 "Two Finger Tap Right Click" = "Chạm hai ngón để nhấp chuột phải";
 "Two Finger Tap to Secondary Click" = "Nhấn bằng hai ngón tay để nhấp chuột phụ";

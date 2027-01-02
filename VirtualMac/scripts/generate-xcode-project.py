@@ -58,7 +58,7 @@ TARGETS = {
         VZFailureDetailsViewController.m VZRestoreCatalog.m VZSupport.m
         VZGuestTools.m VZGuestRuntimePolicy.m VZNewVMViewController.m
         VZProgressViewController.m VZSettingsViewController.m VZTrackpadScrollBridge.m
-        VZVMLibraryViewController.m VZNativeTouchIdentity.m VZNativeTouchContacts.m
+        VZVMLibraryViewController.m VZIPSWDownload.m VZNativeTouchIdentity.m VZNativeTouchContacts.m
         VZNativeTouchInput.m VirtualMacApp.m
     """, "AVFAudio CoreFoundation CoreImage Foundation GameController Metal QuartzCore Security UIKit UniformTypeIdentifiers",
           ["-Wl,-export_dynamic", "-Wl,-undefined,dynamic_lookup"]),

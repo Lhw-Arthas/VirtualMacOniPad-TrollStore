@@ -39,6 +39,7 @@
 "Cancel Installation" = "Ακύρωση εγκατάστασης";
 "Cancel Installation?" = "Ακύρωση εγκατάστασης;";
 "Cellular" = "Κινητό δίκτυο";
+"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time." = "Επιλέξτε 2–32 ταυτόχρονα αιτήματα για νέες λήψεις IPSW. Όταν η επιλογή είναι ανενεργή ή δεν υποστηρίζεται, εκτελείται μόνο ένα αίτημα κάθε φορά.";
 "Choose a Different Version" = "Επιλογή άλλης έκδοσης";
 "Choose a macOS IPSW restore image." = "Επιλέξτε ένα είδωλο επαναφοράς macOS IPSW.";
 "Choose a name for this Virtual Mac." = "Επιλέξτε όνομα για αυτό το Εικονικό Mac.";
@@ -46,6 +47,7 @@
 "Choose whether Virtual Mac opens its library or starts a Virtual Mac." = "Επιλέξτε αν το Εικονικό Mac θα ανοίγει τη βιβλιοθήκη του ή θα εκκινεί ένα Εικονικό Mac.";
 "Compatibility" = "Συμβατότητα";
 "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed." = "Τα ολοκληρωμένα Εικονικά Mac και τα είδωλα επαναφοράς εκτός της εφαρμογής δεν αφαιρούνται.";
+"Concurrent requests" = "Ταυτόχρονα αιτήματα";
 "Configuration failed: %@" = "Η διαμόρφωση απέτυχε: %@";
 "Configure %@" = "Διαμόρφωση %@";
 "Continue" = "Συνέχεια";
@@ -173,6 +175,7 @@
 "OpenGL Acceleration requires macOS Sonoma or later." = "Η επιτάχυνση OpenGL απαιτεί macOS Sonoma ή νεότερο.";
 "Options" = "Επιλογές";
 "Out of Video Memory" = "Η μνήμη γραφικών εξαντλήθηκε";
+"Parallel IPSW Downloads" = "Παράλληλη λήψη IPSW";
 "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Για περισσότερο από μια δεκαετία, οι άνθρωποι ονειρεύονται να εκτελούν το macOS σε iPad. Σήμερα, αυτό το όνειρο γίνεται πραγματικότητα. Δημιουργήστε ένα εικονικό Mac για να ξεκινήσετε.";
 "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Για περισσότερο από μια δεκαετία, οι άνθρωποι ονειρεύονται να παίρνουν το macOS μαζί τους όπου κι αν πηγαίνουν. Σήμερα, αυτό το όνειρο γίνεται πραγματικότητα. Δημιουργήστε ένα εικονικό Mac για να ξεκινήσετε.";
 "Pixels Per Inch" = "Pixel ανά ίντσα";
@@ -267,6 +270,7 @@
 "Touch" = "Αφή";
 "Touch and Hold Right Click" = "Παρατεταμένο άγγιγμα για δεξί κλικ";
 "Touch and Hold to Secondary Click" = "Αγγίξτε παρατεταμένα για δευτερεύον κλικ";
+"TrollStore Port By" = "Μεταφορά στο TrollStore από";
 "Turn Off Virtual Mac Guest Tools?" = "Απενεργοποίηση εργαλείων επισκέπτη Virtual Mac;";
 "Two Finger Tap Right Click" = "Άγγιγμα με δύο δάχτυλα για δεξί κλικ";
 "Two Finger Tap to Secondary Click" = "Πατήστε με δύο δάχτυλα για δευτερεύον κλικ";

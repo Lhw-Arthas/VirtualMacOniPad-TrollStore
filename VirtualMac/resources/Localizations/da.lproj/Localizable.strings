@@ -39,6 +39,7 @@
 "Cancel Installation" = "Annuller installation";
 "Cancel Installation?" = "Annuller installation?";
 "Cellular" = "Mobilnetværk";
+"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time." = "Vælg 2–32 samtidige anmodninger til nye IPSW-overførsler. Hvis funktionen er slået fra eller ikke understøttes, bruges én ad gangen.";
 "Choose a Different Version" = "Vælg en anden version";
 "Choose a macOS IPSW restore image." = "Vælg et macOS IPSW-gendannelsesarkiv.";
 "Choose a name for this Virtual Mac." = "Vælg et navn til denne Virtual Mac.";
@@ -46,6 +47,7 @@
 "Choose whether Virtual Mac opens its library or starts a Virtual Mac." = "Vælg, om Virtual Mac skal åbne biblioteket eller starte en Virtual Mac.";
 "Compatibility" = "Kompatibilitet";
 "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed." = "Færdige Virtual Macs og gendannelsesbilleder uden for Virtual Mac fjernes ikke.";
+"Concurrent requests" = "Samtidige anmodninger";
 "Configuration failed: %@" = "Konfiguration mislykkedes: %@";
 "Configure %@" = "Konfigurer %@";
 "Continue" = "Fortsæt";
@@ -173,6 +175,7 @@
 "OpenGL Acceleration requires macOS Sonoma or later." = "OpenGL-acceleration kræver macOS Sonoma eller nyere.";
 "Options" = "Indstillinger";
 "Out of Video Memory" = "Ikke mere videohukommelse";
+"Parallel IPSW Downloads" = "Parallel hentning af IPSW";
 "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "I mere end et årti har folk drømt om at køre macOS på iPad. I dag bliver drømmen til virkelighed. Opret en virtuel Mac for at komme i gang.";
 "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "I mere end et årti har folk drømt om at tage macOS med sig overalt. I dag bliver den drøm til virkelighed. Opret en virtuel Mac for at komme i gang.";
 "Pixels Per Inch" = "Pixels pr. tomme";
@@ -267,6 +270,7 @@
 "Touch" = "Berøring";
 "Touch and Hold Right Click" = "Hold nede for højreklik";
 "Touch and Hold to Secondary Click" = "Tryk og hold for sekundært klik";
+"TrollStore Port By" = "Tilpasset til TrollStore af";
 "Turn Off Virtual Mac Guest Tools?" = "Slå Virtual Mac-gæsteværktøjer fra?";
 "Two Finger Tap Right Click" = "Tryk med to fingre for højreklik";
 "Two Finger Tap to Secondary Click" = "Tryk med to fingre for sekundært klik";

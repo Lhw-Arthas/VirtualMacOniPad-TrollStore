@@ -39,6 +39,7 @@
 "Cancel Installation" = "Zrušit instalaci";
 "Cancel Installation?" = "Zrušit instalaci?";
 "Cellular" = "Mobilní síť";
+"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time." = "Pro nová stahování IPSW zvolte 2–32 souběžných požadavků. Při vypnutí nebo bez podpory serveru se použije jeden.";
 "Choose a Different Version" = "Vybrat jinou verzi";
 "Choose a macOS IPSW restore image." = "Vyberte obraz obnovení macOS IPSW.";
 "Choose a name for this Virtual Mac." = "Vyberte název tohoto virtuálního Macu.";
@@ -46,6 +47,7 @@
 "Choose whether Virtual Mac opens its library or starts a Virtual Mac." = "Vyberte, zda Virtual Mac otevře knihovnu, nebo spustí virtuální Mac.";
 "Compatibility" = "Kompatibilita";
 "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed." = "Dokončené virtuální Macy a obrazy pro obnovení mimo Virtual Mac nebudou odstraněny.";
+"Concurrent requests" = "Souběžné požadavky";
 "Configuration failed: %@" = "Konfigurace selhala: %@";
 "Configure %@" = "Konfigurovat %@";
 "Continue" = "Pokračovat";
@@ -173,6 +175,7 @@
 "OpenGL Acceleration requires macOS Sonoma or later." = "Akcelerace OpenGL vyžaduje macOS Sonoma nebo novější.";
 "Options" = "Volby";
 "Out of Video Memory" = "Nedostatek videopaměti";
+"Parallel IPSW Downloads" = "Paralelní stahování IPSW";
 "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Lidé už více než deset let sní o spuštění macOS na iPadu. Dnes se tento sen stává skutečností. Začněte vytvořením virtuálního Macu.";
 "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Lidé už více než deset let sní o tom, že si vezmou macOS kamkoli s sebou. Dnes se tento sen stává skutečností. Začněte vytvořením virtuálního Macu.";
 "Pixels Per Inch" = "Pixelů na palec";
@@ -267,6 +270,7 @@
 "Touch" = "Dotyk";
 "Touch and Hold Right Click" = "Podržení jako pravé kliknutí";
 "Touch and Hold to Secondary Click" = "Klepněte a podržte pro sekundární kliknutí";
+"TrollStore Port By" = "Autor portu pro TrollStore";
 "Turn Off Virtual Mac Guest Tools?" = "Vypnout nástroje hosta Virtual Mac?";
 "Two Finger Tap Right Click" = "Klepnutí dvěma prsty jako pravé kliknutí";
 "Two Finger Tap to Secondary Click" = "Klepnutí dvěma prsty pro sekundární kliknutí";

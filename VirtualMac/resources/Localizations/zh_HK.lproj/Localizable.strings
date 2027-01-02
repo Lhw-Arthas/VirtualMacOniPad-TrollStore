@@ -39,6 +39,7 @@
 "Cancel Installation" = "取消安裝";
 "Cancel Installation?" = "要取消安裝嗎？";
 "Cellular" = "流動網絡";
+"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time." = "新的 IPSW 下載可同時發出 2–32 個請求。關閉多執行緒下載或伺服器不支援分段時，每次只會發出一個請求。";
 "Choose a Different Version" = "選擇其他版本";
 "Choose a macOS IPSW restore image." = "請選擇macOS IPSW還原映像。";
 "Choose a name for this Virtual Mac." = "為此虛擬Mac選擇名稱。";
@@ -46,6 +47,7 @@
 "Choose whether Virtual Mac opens its library or starts a Virtual Mac." = "選擇打開虛擬Mac時顯示資料庫還是啓動一台虛擬Mac。";
 "Compatibility" = "相容性";
 "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed." = "不會刪除完整的虛擬Mac，也不會刪除虛擬Mac文件夾之外的恢復鏡像。";
+"Concurrent requests" = "並行請求數";
 "Configuration failed: %@" = "配置失敗：%@";
 "Configure %@" = "配置%@";
 "Continue" = "繼續";
@@ -173,6 +175,7 @@
 "OpenGL Acceleration requires macOS Sonoma or later." = "OpenGL加速需要macOS Sonoma或更新版本。";
 "Options" = "選項";
 "Out of Video Memory" = "顯示記憶體不足";
+"Parallel IPSW Downloads" = "IPSW 多執行緒下載";
 "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "十多年來，人們一直夢想在iPad上執行macOS。今⁠天，這個夢想終於成真。建立虛擬Mac以開始使用。";
 "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "十多年來，人們一直夢想可以隨時隨地使用macOS。今天，這個夢想終於成真。建立虛擬Mac以開始。";
 "Pixels Per Inch" = "每英寸像素數";
@@ -267,6 +270,7 @@
 "Touch" = "觸控";
 "Touch and Hold Right Click" = "觸碰並按住以按右鍵";
 "Touch and Hold to Secondary Click" = "觸碰並按住以使用輔助按鈕";
+"TrollStore Port By" = "TrollStore 版移植者";
 "Turn Off Virtual Mac Guest Tools?" = "關閉虛擬Mac訪客工具？";
 "Two Finger Tap Right Click" = "雙指觸碰以按右鍵";
 "Two Finger Tap to Secondary Click" = "用兩指點一下以使用輔助按鈕";

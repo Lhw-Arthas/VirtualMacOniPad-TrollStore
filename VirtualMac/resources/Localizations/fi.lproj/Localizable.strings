@@ -39,6 +39,7 @@
 "Cancel Installation" = "Peru asennus";
 "Cancel Installation?" = "Perutaanko asennus?";
 "Cellular" = "Mobiiliverkko";
+"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time." = "Valitse uusille IPSW-latauksille 2–32 samanaikaista pyyntöä. Jos toiminto on pois päältä tai palvelin ei tue sitä, käytetään yhtä pyyntöä kerrallaan.";
 "Choose a Different Version" = "Valitse toinen versio";
 "Choose a macOS IPSW restore image." = "Valitse macOS:n IPSW-palautuslevykuva.";
 "Choose a name for this Virtual Mac." = "Valitse nimi tälle virtuaaliselle Macille.";
@@ -46,6 +47,7 @@
 "Choose whether Virtual Mac opens its library or starts a Virtual Mac." = "Valitse, avaako Virtual Mac kirjaston vai käynnistääkö se virtuaalisen Macin.";
 "Compatibility" = "Yhteensopivuus";
 "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed." = "Valmiita virtuaalisia Maceja ja Virtual Macin ulkopuolisia palautuskuvia ei poisteta.";
+"Concurrent requests" = "Samanaikaiset pyynnöt";
 "Configuration failed: %@" = "Määritys epäonnistui: %@";
 "Configure %@" = "Määritä %@";
 "Continue" = "Jatka";
@@ -173,6 +175,7 @@
 "OpenGL Acceleration requires macOS Sonoma or later." = "OpenGL-kiihdytys vaatii macOS Sonoman tai uudemman.";
 "Options" = "Valinnat";
 "Out of Video Memory" = "Näyttömuisti loppui";
+"Parallel IPSW Downloads" = "Rinnakkaiset IPSW-lataukset";
 "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Ihmiset ovat haaveilleet macOS:n käyttämisestä iPadilla yli vuosikymmenen ajan. Tänään tuo unelma toteutuu. Aloita luomalla virtuaalinen Mac.";
 "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Ihmiset ovat jo yli vuosikymmenen haaveilleet macOS:n kuljettamisesta mukana kaikkialle. Tänään unelmasta tulee totta. Aloita luomalla virtuaalinen Mac.";
 "Pixels Per Inch" = "Pikseliä tuumalla";
@@ -267,6 +270,7 @@
 "Touch" = "Kosketus";
 "Touch and Hold Right Click" = "Pidä painettuna oikeaa klikkausta varten";
 "Touch and Hold to Secondary Click" = "Kosketa pitkään toissijaista napsautusta varten";
+"TrollStore Port By" = "TrollStore-version toteuttaja";
 "Turn Off Virtual Mac Guest Tools?" = "Poistetaanko Virtual Macin vierastyökalut käytöstä?";
 "Two Finger Tap Right Click" = "Napauta kahdella sormella oikeaa klikkausta varten";
 "Two Finger Tap to Secondary Click" = "Kahden sormen napautus toissijaista napsautusta varten";

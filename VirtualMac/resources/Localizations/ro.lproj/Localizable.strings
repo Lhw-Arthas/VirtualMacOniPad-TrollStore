@@ -39,6 +39,7 @@
 "Cancel Installation" = "Anulați instalare";
 "Cancel Installation?" = "Anulațire l’instalare?";
 "Cellular" = "Rețea celulară";
+"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time." = "Alegeți 2–32 de cereri simultane pentru noile descărcări IPSW. Dacă opțiunea este dezactivată sau nu este acceptată, se trimite câte o cerere.";
 "Choose a Different Version" = "Alegeți altă versiune";
 "Choose a macOS IPSW restore image." = "Selectați o imagine de restaurare macOS IPSW.";
 "Choose a name for this Virtual Mac." = "Alegeți un nume per acest Mac virtual.";
@@ -46,6 +47,7 @@
 "Choose whether Virtual Mac opens its library or starts a Virtual Mac." = "Alegeți se Mac virtual deve aprire la biblioteca o avviare un Mac virtual.";
 "Compatibility" = "Compatibilitate";
 "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed." = "Mac-urile virtuale complete și imaginile de restaurare din afara aplicației Virtual Mac nu vor fi eliminate.";
+"Concurrent requests" = "Cereri simultane";
 "Configuration failed: %@" = "Configurarea a eșuat: %@";
 "Configure %@" = "Configura %@";
 "Continue" = "Continuă";
@@ -173,6 +175,7 @@
 "OpenGL Acceleration requires macOS Sonoma or later." = "Accelerarea OpenGL necesită macOS Sonoma sau o versiune ulterioară.";
 "Options" = "Opzioni";
 "Out of Video Memory" = "Memorie video epuizată";
+"Parallel IPSW Downloads" = "Descărcări IPSW paralele";
 "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "De mai bine de un deceniu, oamenii visează să ruleze macOS pe iPad. Astăzi, acel vis devine realitate. Creați un Mac virtual pentru a începe.";
 "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "De mai bine de un deceniu, oamenii visează să ia macOS cu ei oriunde merg. Astăzi, acel vis devine realitate. Creați un Mac virtual pentru a începe.";
 "Pixels Per Inch" = "Pixeli per inch";
@@ -267,6 +270,7 @@
 "Touch" = "Atingere";
 "Touch and Hold Right Click" = "Ține apăsat pentru clic dreapta";
 "Touch and Hold to Secondary Click" = "Atingeți și mențineți apăsat pentru clic secundar";
+"TrollStore Port By" = "Autorul portării pentru TrollStore";
 "Turn Off Virtual Mac Guest Tools?" = "Dezactivați instrumentele pentru oaspeți Virtual Mac?";
 "Two Finger Tap Right Click" = "Atinge cu două degete pentru clic dreapta";
 "Two Finger Tap to Secondary Click" = "Atingeți cu două degete pentru clic secundar";

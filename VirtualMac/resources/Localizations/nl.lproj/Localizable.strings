@@ -39,6 +39,7 @@
 "Cancel Installation" = "Installatie annuleren";
 "Cancel Installation?" = "Installatie annuleren?";
 "Cellular" = "Mobiel netwerk";
+"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time." = "Kies 2–32 gelijktijdige verzoeken voor nieuwe IPSW-downloads. Als de optie uitstaat of niet wordt ondersteund, wordt één verzoek tegelijk verzonden.";
 "Choose a Different Version" = "Kies een andere versie";
 "Choose a macOS IPSW restore image." = "Kies een macOS IPSW-herstelkopie.";
 "Choose a name for this Virtual Mac." = "Kies een naam voor deze Virtual Mac.";
@@ -46,6 +47,7 @@
 "Choose whether Virtual Mac opens its library or starts a Virtual Mac." = "Kies of Virtual Mac de bibliotheek opent of een Virtual Mac start.";
 "Compatibility" = "Verenigbaarheid";
 "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed." = "Voltooide Virtual Macs en herstelimages buiten Virtual Mac worden niet verwijderd.";
+"Concurrent requests" = "Gelijktijdige verzoeken";
 "Configuration failed: %@" = "Configuratie mislukt: %@";
 "Configure %@" = "%@ configureren";
 "Continue" = "Ga door";
@@ -173,6 +175,7 @@
 "OpenGL Acceleration requires macOS Sonoma or later." = "OpenGL-versnelling vereist macOS Sonoma of nieuwer.";
 "Options" = "Opties";
 "Out of Video Memory" = "Videogeheugen vol";
+"Parallel IPSW Downloads" = "Parallelle IPSW-downloads";
 "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Mensen dromen er al meer dan tien jaar van om macOS op de iPad te gebruiken. Vandaag wordt die droom werkelijkheid. Maak een virtuele Mac aan om aan de slag te gaan.";
 "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Al meer dan tien jaar dromen mensen ervan macOS overal mee naartoe te nemen. Vandaag wordt die droom werkelijkheid. Maak een virtuele Mac aan om te beginnen.";
 "Pixels Per Inch" = "Pixels per inch";
@@ -267,6 +270,7 @@
 "Touch" = "Aanraking";
 "Touch and Hold Right Click" = "Aanraken en vasthouden voor rechtsklikken";
 "Touch and Hold to Secondary Click" = "Aanraken en vasthouden voor secundaire klik";
+"TrollStore Port By" = "Aanpassing voor TrollStore door";
 "Turn Off Virtual Mac Guest Tools?" = "Virtual Mac-gasttools uitschakelen?";
 "Two Finger Tap Right Click" = "Tik met twee vingers voor rechtsklikken";
 "Two Finger Tap to Secondary Click" = "Tik met twee vingers voor secundaire klik";

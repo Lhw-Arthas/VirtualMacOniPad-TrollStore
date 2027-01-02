@@ -39,6 +39,7 @@
 "Cancel Installation" = "Prekliči namestitev";
 "Cancel Installation?" = "Želite preklicati namestitev?";
 "Cellular" = "Mobilno omrežje";
+"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time." = "Za nove prenose IPSW izberite 2–32 sočasnih zahtev. Če je možnost izklopljena ali ni podprta, se pošlje po ena zahteva.";
 "Choose a Different Version" = "Izberi drugo različico";
 "Choose a macOS IPSW restore image." = "Izberite obnovitveno sliko macOS IPSW.";
 "Choose a name for this Virtual Mac." = "Izberite ime za ta Virtual Mac.";
@@ -46,6 +47,7 @@
 "Choose whether Virtual Mac opens its library or starts a Virtual Mac." = "Izberite, ali aplikacija Virtual Mac odpre knjižnico ali zažene Virtual Mac.";
 "Compatibility" = "Združljivost";
 "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed." = "Dokončani Virtual Maci in obnovitvene slike zunaj aplikacije Virtual Mac ne bodo odstranjeni.";
+"Concurrent requests" = "Sočasne zahteve";
 "Configuration failed: %@" = "Nastavitev ni uspela: %@";
 "Configure %@" = "Nastavi %@";
 "Continue" = "Nadaljuj";
@@ -173,6 +175,7 @@
 "OpenGL Acceleration requires macOS Sonoma or later." = "Pospeševanje OpenGL zahteva macOS Sonoma ali novejši.";
 "Options" = "Možnosti";
 "Out of Video Memory" = "Zmanjkalo je videopomnilnika";
+"Parallel IPSW Downloads" = "Vzporedni prenos IPSW";
 "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Ljudje že več kot desetletje sanjajo o poganjanju sistema macOS na iPadu. Danes se te sanje uresničujejo. Za začetek ustvari navidezni Mac.";
 "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Ljudje že več kot desetletje sanjajo, da bi macOS vzeli s seboj kamor koli. Danes te sanje postajajo resničnost. Za začetek ustvarite virtualni Mac.";
 "Pixels Per Inch" = "Slikovne pike na palec";
@@ -267,6 +270,7 @@
 "Touch" = "Dotik";
 "Touch and Hold Right Click" = "Dotik in pridržanje za desni klik";
 "Touch and Hold to Secondary Click" = "Dotik in pridržanje za sekundarni klik";
+"TrollStore Port By" = "Prilagoditev za TrollStore";
 "Turn Off Virtual Mac Guest Tools?" = "Izklopim gostujoča orodja Virtual Mac?";
 "Two Finger Tap Right Click" = "Dotik z dvema prstoma za desni klik";
 "Two Finger Tap to Secondary Click" = "Dotik z dvema prstoma za sekundarni klik";

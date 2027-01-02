@@ -229,15 +229,15 @@ static NSString *VZSettingsFittingTitle(UITableView *tableView,
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView
 {
     (void)tableView;
-    return 8;
+    return 9;
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
 {
     (void)tableView;
     return section == 0 ? 4 : section == 1 ? 6 : section == 2 ? 5 :
-        section == 3 ? 3 : section == 4 ? 3 : section == 5 ? 2 :
-        section == 6 ? 1 : 4;
+        section == 3 ? 3 : section == 4 ? 5 : section == 5 ? 2 :
+        (section == 6 || section == 7) ? 1 : 4;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
@@ -245,14 +245,16 @@ static NSString *VZSettingsFittingTitle(UITableView *tableView,
     (void)tableView;
     return @[VZL(@"General"), VZL(@"Touch"), VZL(@"Input"),
              VZL(@"Compatibility"), VZL(@"Storage"), VZL(@"About"),
-             VZL(@"Developers"), VZL(@"Support")][section];
+             VZL(@"Developers"), VZL(@"TrollStore Port By"), VZL(@"Support")][section];
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
 {
     (void)tableView;
     if (section == 4)
-        return [NSString stringWithFormat:VZL(@"Virtual Mac devices are stored in %@."), VZVMLibraryPath()];
+        return [NSString stringWithFormat:@"%@\n\n%@",
+            VZL(@"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time."),
+            [NSString stringWithFormat:VZL(@"Virtual Mac devices are stored in %@."), VZVMLibraryPath()]];
     if (section == 2)
         return VZDeviceString(
             VZL(@"These options affect iPadOS only while Virtual Mac is frontmost and a Virtual Mac is running."),
@@ -282,8 +284,10 @@ static NSString *VZSettingsFittingTitle(UITableView *tableView,
 {
     VZAppSettings *settings = VZAppSettings.sharedSettings;
     UITableViewCell *cell = [self baseCellForTableView:tableView identifier:@"setting"];
-    if (indexPath.section == 6) {
-        NSArray *people = @[
+    if (indexPath.section == 6 || indexPath.section == 7) {
+        NSArray *people = indexPath.section == 7 ? @[
+            @{@"name": @"Lhw-Arthas", @"url": @"https://github.com/Lhw-Arthas", @"image": @"Lhw-Arthas.png"}
+        ] : @[
             @{@"name": @"nfzerox", @"url": @"https://github.com/nfzerox", @"image": @"nfzerox.png"},
             @{@"name": @"qwqVictor", @"url": @"https://github.com/qwqVictor", @"image": @"qwqVictor.jpg"},
             @{@"name": @"jamesy0ung", @"url": @"https://github.com/jamesy0ung", @"image": @"jamesy0ung.jpg"},
@@ -454,6 +458,31 @@ static NSString *VZSettingsFittingTitle(UITableView *tableView,
         cell.accessoryView = toggle;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
     } else if (indexPath.section == 4 && indexPath.row == 0) {
+        cell.textLabel.text = VZL(@"Parallel IPSW Downloads");
+        UISwitch *toggle = [[[UISwitch alloc] init] autorelease];
+        toggle.on = VZIPSWParallelDownloadsEnabled();
+        [toggle addTarget:self action:@selector(parallelDownloadsChanged:)
+            forControlEvents:UIControlEventValueChanged];
+        cell.accessoryView = toggle;
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    } else if (indexPath.section == 4 && indexPath.row == 1) {
+        cell = [self baseCellForTableView:tableView identifier:@"ipswConcurrency"];
+        cell.textLabel.text = VZL(@"Concurrent requests");
+        BOOL enabled = VZIPSWParallelDownloadsEnabled();
+        UIStepper *stepper = [[[UIStepper alloc] init] autorelease];
+        stepper.minimumValue = enabled ? 2 : 1;
+        stepper.maximumValue = VZIPSWMaxConcurrency;
+        stepper.stepValue = 1;
+        stepper.value = VZIPSWDownloadConcurrency();
+        stepper.enabled = enabled;
+        stepper.accessibilityLabel = cell.textLabel.text;
+        stepper.accessibilityValue = @((NSUInteger)stepper.value).stringValue;
+        [stepper addTarget:self action:@selector(downloadConcurrencyChanged:)
+            forControlEvents:UIControlEventValueChanged];
+        cell.detailTextLabel.text = stepper.accessibilityValue;
+        cell.accessoryView = stepper;
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    } else if (indexPath.section == 4 && indexPath.row == 2) {
         cell.textLabel.text = VZSettingsFittingTitle(tableView,
             VZL(@"Delete IPSW After Successful Installation"),
             VZL(@"Delete IPSW After Installation"), 67.0);
@@ -464,9 +493,9 @@ static NSString *VZSettingsFittingTitle(UITableView *tableView,
         cell.accessoryView = toggle;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
     } else if (indexPath.section == 4) {
-        NSArray *paths = indexPath.row == 1 ? VZCachedRestoreImagePaths()
+        NSArray *paths = indexPath.row == 3 ? VZCachedRestoreImagePaths()
                                             : VZInstallationArtifactPaths();
-        cell.textLabel.text = indexPath.row == 1 ? VZL(@"Delete Cached IPSW")
+        cell.textLabel.text = indexPath.row == 3 ? VZL(@"Delete Cached IPSW")
                                                  : VZL(@"Delete Temporary Installation Files");
         cell.detailTextLabel.text = [NSString stringWithFormat:@"%lu", (unsigned long)paths.count];
         cell.textLabel.textColor = paths.count ? UIColor.systemRedColor : UIColor.secondaryLabelColor;
@@ -484,7 +513,7 @@ static NSString *VZSettingsFittingTitle(UITableView *tableView,
         cell.textLabel.text = VZL(@"Reset Settings");
         cell.textLabel.textColor = UIColor.systemRedColor;
         cell.textLabel.textAlignment = NSTextAlignmentCenter;
-    } else if (indexPath.section == 7) {
+    } else if (indexPath.section == 8) {
         NSArray *titles = @[VZL(@"Copy Library Path"), VZL(@"Export Diagnostics"),
                             VZL(@"Get Help"), VZL(@"Report Issue")];
         NSArray *images = @[@"doc.on.doc", @"square.and.arrow.up",
@@ -562,6 +591,22 @@ static NSString *VZSettingsFittingTitle(UITableView *tableView,
     picker.popoverPresentationController.sourceView = cell;
     picker.popoverPresentationController.sourceRect = cell.bounds;
     [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)parallelDownloadsChanged:(UISwitch *)sender
+{
+    [VZAppSettings.sharedSettings setBool:sender.on forKey:VZIPSWParallelDownloadsKey];
+    [self.tableView reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:1 inSection:4]]
+                          withRowAnimation:UITableViewRowAnimationNone];
+}
+
+- (void)downloadConcurrencyChanged:(UIStepper *)sender
+{
+    NSString *value = @((NSUInteger)sender.value).stringValue;
+    sender.accessibilityValue = value;
+    NSIndexPath *path = [NSIndexPath indexPathForRow:1 inSection:4];
+    [self.tableView cellForRowAtIndexPath:path].detailTextLabel.text = value;
+    [VZAppSettings.sharedSettings setString:value forKey:VZIPSWConcurrencyKey];
 }
 
 - (void)autoDeleteToggleChanged:(UISwitch *)sender
@@ -743,19 +788,19 @@ static NSString *VZSettingsFittingTitle(UITableView *tableView,
             [[[VZGamepadSettingsViewController alloc] init] autorelease];
         [self.navigationController pushViewController:gamepad animated:YES];
     }
-    else if (indexPath.section == 7 && indexPath.row == 0) {
+    else if (indexPath.section == 8 && indexPath.row == 0) {
         UIPasteboard.generalPasteboard.string = VZVMLibraryPath();
         UINotificationFeedbackGenerator *feedback = [[[UINotificationFeedbackGenerator alloc] init] autorelease];
         [feedback notificationOccurred:UINotificationFeedbackTypeSuccess];
-    } else if (indexPath.section == 4 && indexPath.row == 1)
+    } else if (indexPath.section == 4 && indexPath.row == 3)
         [self confirmDeletePaths:VZCachedRestoreImagePaths() title:VZL(@"Delete Cached IPSW?")];
-    else if (indexPath.section == 4 && indexPath.row == 2)
+    else if (indexPath.section == 4 && indexPath.row == 4)
         [self confirmDeletePaths:VZInstallationArtifactPaths() title:VZL(@"Delete Temporary Installation Files?")];
-    else if (indexPath.section == 7 && indexPath.row == 1)
+    else if (indexPath.section == 8 && indexPath.row == 1)
         [self exportDiagnosticsFrom:cell];
     else if (indexPath.section == 5 && indexPath.row == 1)
         [self confirmResetSettings];
-    else if (indexPath.section == 7 && indexPath.row >= 2)
+    else if (indexPath.section == 8 && indexPath.row >= 2)
         VZOpenSupportURL(indexPath.row == 2 ? VZGetHelpURLString : VZReportIssueURLString);
 }
 

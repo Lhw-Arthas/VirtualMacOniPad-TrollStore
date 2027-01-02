@@ -39,6 +39,7 @@
 "Cancel Installation" = "Kurulumu İptal Et";
 "Cancel Installation?" = "Kurulum İptal Edilsin mi?";
 "Cellular" = "Hücresel";
+"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time." = "Yeni IPSW indirmeleri için 2–32 eş zamanlı istek seçin. Özellik kapalıysa veya desteklenmiyorsa istekler tek tek gönderilir.";
 "Choose a Different Version" = "Farklı Bir Sürüm Seç";
 "Choose a macOS IPSW restore image." = "Bir macOS IPSW geri yükleme görüntüsü seçin.";
 "Choose a name for this Virtual Mac." = "Bu Sanal Mac için bir ad seçin.";
@@ -46,6 +47,7 @@
 "Choose whether Virtual Mac opens its library or starts a Virtual Mac." = "Virtual Mac’in arşivini açmasını mı yoksa bir Sanal Mac başlatmasını mı istediğinizi seçin.";
 "Compatibility" = "Uyumluluk";
 "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed." = "Virtual Mac dışındaki tamamlanmış Sanal Mac’ler ve geri yükleme imajları kaldırılmaz.";
+"Concurrent requests" = "Eş zamanlı istekler";
 "Configuration failed: %@" = "Yapılandırma başarısız: %@";
 "Configure %@" = "%@ Aygıtını Yapılandır";
 "Continue" = "Sürdür";
@@ -173,6 +175,7 @@
 "OpenGL Acceleration requires macOS Sonoma or later." = "OpenGL hızlandırma için macOS Sonoma veya daha yenisi gerekir.";
 "Options" = "Seçenekler";
 "Out of Video Memory" = "Video Belleği Tükendi";
+"Parallel IPSW Downloads" = "Paralel IPSW İndirmeleri";
 "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "İnsanlar on yılı aşkın süredir iPad’de macOS çalıştırmanın hayalini kuruyor. Bugün bu hayal gerçek oluyor. Başlamak için bir sanal Mac oluşturun.";
 "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "İnsanlar on yılı aşkın süredir macOS’i gittikleri her yere götürmenin hayalini kuruyor. Bugün bu hayal gerçeğe dönüşüyor. Başlamak için sanal bir Mac oluşturun.";
 "Pixels Per Inch" = "İnç Başına Piksel";
@@ -267,6 +270,7 @@
 "Touch" = "Dokunma";
 "Touch and Hold Right Click" = "Sağ Tıklamak için Dokunup Tut";
 "Touch and Hold to Secondary Click" = "İkincil Tıklama için Dokunup Basılı Tutun";
+"TrollStore Port By" = "TrollStore’a uyarlayan";
 "Turn Off Virtual Mac Guest Tools?" = "Virtual Mac Konuk Araçları Kapatılsın mı?";
 "Two Finger Tap Right Click" = "Sağ Tıklamak için İki Parmakla Dokun";
 "Two Finger Tap to Secondary Click" = "İkincil Tıklama için İki Parmakla Dokunma";

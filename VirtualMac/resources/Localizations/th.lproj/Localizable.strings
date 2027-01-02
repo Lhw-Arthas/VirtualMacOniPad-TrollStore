@@ -39,6 +39,7 @@
 "Cancel Installation" = "ยกเลิกการติดตั้ง";
 "Cancel Installation?" = "ยกเลิกการติดตั้งหรือไม่";
 "Cellular" = "เซลลูลาร์";
+"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time." = "เลือกส่งคำขอพร้อมกัน 2–32 รายการสำหรับการดาวน์โหลด IPSW ครั้งใหม่ หากปิดหรือเซิร์ฟเวอร์ไม่รองรับ จะส่งคำขอทีละรายการ";
 "Choose a Different Version" = "เลือกเวอร์ชั่นอื่น";
 "Choose a macOS IPSW restore image." = "เลือกอิมเมจกู้คืน macOS IPSW";
 "Choose a name for this Virtual Mac." = "ตั้งชื่อ Virtual Mac เครื่องนี้";
@@ -46,6 +47,7 @@
 "Choose whether Virtual Mac opens its library or starts a Virtual Mac." = "เลือกว่าจะให้ Virtual Mac เปิดคลังหรือเริ่ม Virtual Mac เครื่องหนึ่ง";
 "Compatibility" = "ความเข้ากันได้";
 "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed." = "Virtual Mac ที่เสร็จสมบูรณ์และอิมเมจกู้คืนที่อยู่นอก Virtual Mac จะไม่ถูกลบ";
+"Concurrent requests" = "คำขอพร้อมกัน";
 "Configuration failed: %@" = "กำหนดค่าไม่สำเร็จ: %@";
 "Configure %@" = "กำหนดค่า %@";
 "Continue" = "ดำเนินการต่อ";
@@ -173,6 +175,7 @@
 "OpenGL Acceleration requires macOS Sonoma or later." = "การเร่งความเร็ว OpenGL ต้องใช้ macOS Sonoma หรือใหม่กว่า";
 "Options" = "ตัวเลือก";
 "Out of Video Memory" = "หน่วยความจำวิดีโอไม่เพียงพอ";
+"Parallel IPSW Downloads" = "ดาวน์โหลด IPSW แบบขนาน";
 "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "ผู้คนใฝ่ฝันที่จะใช้งาน macOS บน iPad มานานกว่าทศวรรษ วันนี้ความฝันนั้นเป็นจริง สร้าง Mac เสมือนเพื่อเริ่มต้นใช้งาน";
 "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "ผู้คนใฝ่ฝันที่จะพกพา macOS ไปได้ทุกที่มานานกว่าทศวรรษ วันนี้ความฝันนั้นเป็นจริงแล้ว สร้าง Mac เสมือนเพื่อเริ่มต้นใช้งาน";
 "Pixels Per Inch" = "พิกเซลต่อนิ้ว";
@@ -267,6 +270,7 @@
 "Touch" = "การสัมผัส";
 "Touch and Hold Right Click" = "แตะค้างเพื่อคลิกขวา";
 "Touch and Hold to Secondary Click" = "แตะค้างไว้เพื่อคลิกรอง";
+"TrollStore Port By" = "ผู้พอร์ตเวอร์ชัน TrollStore";
 "Turn Off Virtual Mac Guest Tools?" = "ปิดเครื่องมือเกสต์ของ Virtual Mac หรือไม่";
 "Two Finger Tap Right Click" = "แตะสองนิ้วเพื่อคลิกขวา";
 "Two Finger Tap to Secondary Click" = "แตะสองนิ้วเพื่อคลิกรอง";

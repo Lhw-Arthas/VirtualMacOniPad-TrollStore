@@ -39,6 +39,7 @@
 "Cancel Installation" = "Отменить установку";
 "Cancel Installation?" = "Отменить установку?";
 "Cellular" = "Сотовая мережа";
+"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time." = "Виберіть від 2 до 32 одночасних запитів для нових завантажень IPSW. Якщо функцію вимкнено або сервер її не підтримує, запити надсилаються по одному.";
 "Choose a Different Version" = "Вибрати іншу версію";
 "Choose a macOS IPSW restore image." = "Виберіть образ відновлення macOS IPSW.";
 "Choose a name for this Virtual Mac." = "Виберіть ім’я для цього віртуального Mac.";
@@ -46,6 +47,7 @@
 "Choose whether Virtual Mac opens its library or starts a Virtual Mac." = "Виберіть, чи відкривати бібліотеку, чи запускати віртуальний Mac під час відкриття програми.";
 "Compatibility" = "Сумісність";
 "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed." = "Готові віртуальні Mac та образи відновлення поза програмою Virtual Mac не видалятимуться.";
+"Concurrent requests" = "Одночасні запити";
 "Configuration failed: %@" = "Помилка конфигурации: %@";
 "Configure %@" = "Настроить %@";
 "Continue" = "Продовжити";
@@ -173,6 +175,7 @@
 "OpenGL Acceleration requires macOS Sonoma or later." = "Для прискорення OpenGL потрібна macOS Sonoma або новіша версія.";
 "Options" = "Параметри";
 "Out of Video Memory" = "Відеопам’ять вичерпано";
+"Parallel IPSW Downloads" = "Паралельне завантаження IPSW";
 "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Понад десять років люди мріяли запустити macOS на iPad. Сьогодні ця мрія збувається. Щоб почати, створіть віртуальний Mac.";
 "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Понад десять років люди мріяли брати macOS із собою будь-куди. Сьогодні ця мрія стає реальністю. Щоб почати, створіть віртуальний Mac.";
 "Pixels Per Inch" = "Пикселей на дюйм";
@@ -267,6 +270,7 @@
 "Touch" = "Дотик";
 "Touch and Hold Right Click" = "Утримання для правого клацання";
 "Touch and Hold to Secondary Click" = "Торкніться й утримуйте для вторинного клацання";
+"TrollStore Port By" = "Автор порту для TrollStore";
 "Turn Off Virtual Mac Guest Tools?" = "Вимкнути гостьові інструменти Virtual Mac?";
 "Two Finger Tap Right Click" = "Дотик двома пальцями для правого клацання";
 "Two Finger Tap to Secondary Click" = "Торкніться двома пальцями для додаткового клацання";

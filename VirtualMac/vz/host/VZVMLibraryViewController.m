@@ -6,6 +6,7 @@
 #import "VZNewVMViewController.h"
 #import "VZProgressViewController.h"
 #import "VZRestoreCatalog.h"
+#import "VZIPSWDownload.h"
 #import "VZLocalization.h"
 #import "VZSupport.h"
 #import "VZRuntimePaths.h"
@@ -1752,16 +1753,13 @@ static const CGFloat VZLibraryHorizontalInset = 24.0;
 @property(nonatomic, retain) UIView *noResultsView;
 @property(nonatomic, retain) NSLayoutConstraint *noResultsBottomConstraint;
 @property(nonatomic, assign) CGFloat lastCollectionWidth;
-@property(nonatomic, retain) NSURLSessionDownloadTask *downloadTask;
+@property(nonatomic, retain) VZIPSWDownload *downloadTask;
 @property(nonatomic, retain) NSTimer *downloadTimer;
 @property(nonatomic, retain) VZProgressViewController *downloadController;
 @property(nonatomic, retain) VZProgressViewController *restoreCopyController;
-@property(nonatomic, copy) NSString *downloadDestination;
-@property(nonatomic, copy) NSString *downloadMarkerPath;
 @property(nonatomic, assign) int64_t downloadLastBytes;
 @property(nonatomic, retain) NSDate *downloadLastSample;
 @property(nonatomic, retain) NSDate *downloadStartedAt;
-@property(nonatomic, assign) BOOL downloadCancelled;
 @property(nonatomic, assign) BOOL didCheckInterruptedDownloads;
 @end
 
@@ -2080,6 +2078,17 @@ static const CGFloat VZLibraryHorizontalInset = 24.0;
         NSString *restorePrefix = [restoreDirectory stringByAppendingString:@"/"];
         for (NSString *name in [manager
                 contentsOfDirectoryAtPath:restoreDirectory error:nil]) {
+            // A high-offset part may extend to the final length before its
+            // siblings finish. Never reuse a staging file on the next launch.
+            if ([name hasPrefix:@"."] && [name hasSuffix:@".ipsw.part"] &&
+                name.length == 1 + 36 + [@".ipsw.part" length]) {
+                NSString *identifier = [name substringWithRange:NSMakeRange(1, 36)];
+                if ([[[NSUUID alloc] initWithUUIDString:identifier] autorelease])
+                    [manager removeItemAtPath:[restoreDirectory stringByAppendingPathComponent:name]
+                                       error:nil];
+                continue;
+            }
+            // Also clear markers left by versions using NSURLSessionDownloadTask.
             if (![name hasSuffix:@".download.plist"])
                 continue;
             NSString *marker = [restoreDirectory
@@ -2820,6 +2829,7 @@ static const CGFloat VZLibraryHorizontalInset = 24.0;
 
 - (void)cancelDownload
 {
+    VZIPSWDownload *task = self.downloadTask;
     UIAlertController *alert = [UIAlertController
         alertControllerWithTitle:VZL(@"Cancel Download?")
                          message:VZL(@"The partial restore image will be deleted.")
@@ -2829,23 +2839,7 @@ static const CGFloat VZLibraryHorizontalInset = 24.0;
     [alert addAction:[UIAlertAction actionWithTitle:VZL(@"Cancel Download")
         style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
         (void)action;
-        self.downloadCancelled = YES;
-        [self.downloadTask cancel];
-        [self.downloadTimer invalidate];
-        self.downloadTimer = nil;
-        if (self.downloadDestination.length)
-            [NSFileManager.defaultManager removeItemAtPath:self.downloadDestination error:nil];
-        if (self.downloadMarkerPath.length)
-            [NSFileManager.defaultManager removeItemAtPath:self.downloadMarkerPath error:nil];
-        UIApplication.sharedApplication.idleTimerDisabled = NO;
-        [self.downloadController.navigationController dismissViewControllerAnimated:YES
-            completion:^{
-                self.downloadController.cancellationHandler = nil;
-                self.downloadController = nil;
-                self.downloadTask = nil;
-                self.downloadDestination = nil;
-                self.downloadMarkerPath = nil;
-            }];
+        [task cancel];
     }]];
     [self.downloadController presentViewController:alert animated:YES completion:nil];
 }
@@ -2900,12 +2894,17 @@ static const CGFloat VZLibraryHorizontalInset = 24.0;
     NSURL *remoteURL = [NSURL URLWithString:image[@"url"]];
     if (!remoteURL)
         return;
-    NSString *destination = [VZRestoreImagesPath()
-        stringByAppendingPathComponent:remoteURL.lastPathComponent ?: @"Restore.ipsw"];
+    NSString *filename = remoteURL.lastPathComponent;
+    if (![filename.pathExtension.lowercaseString isEqualToString:@"ipsw"] ||
+        [filename containsString:@"/"])
+        filename = @"Restore.ipsw";
+    NSString *destination = [VZRestoreImagesPath() stringByAppendingPathComponent:filename];
     NSDictionary *attributes = [NSFileManager.defaultManager attributesOfItemAtPath:destination
                                                                               error:nil];
-    uint64_t expected = [image[@"downloadSize"] unsignedLongLongValue];
-    if (attributes && (!expected || [attributes[NSFileSize] unsignedLongLongValue] == expected)) {
+    int64_t expected = MAX(0LL, [image[@"downloadSize"] longLongValue]);
+    if ([attributes[NSFileType] isEqualToString:NSFileTypeRegular] &&
+        [attributes[NSFileSize] longLongValue] > 0 &&
+        (!expected || [attributes[NSFileSize] longLongValue] == expected)) {
         [self.delegate vmLibrary:self
             installRestoreImageAtURL:[NSURL fileURLWithPath:destination]
                                 name:name
@@ -2917,19 +2916,6 @@ static const CGFloat VZLibraryHorizontalInset = 24.0;
                                              attributes:nil
                                                   error:nil];
     UIApplication.sharedApplication.idleTimerDisabled = YES;
-    self.downloadCancelled = NO;
-    self.downloadDestination = destination;
-    self.downloadMarkerPath = [VZRestoreImagesPath()
-        stringByAppendingPathComponent:[NSString stringWithFormat:@".%@.download.plist",
-                                                                  destination.lastPathComponent]];
-    [@{
-        @"Name" : image[@"name"] ?: destination.lastPathComponent,
-        @"URL" : remoteURL.absoluteString ?: @"",
-        @"Destination" : destination,
-        @"ExpectedSize" : @(expected),
-        @"StartedAt" : NSDate.date
-    } writeToFile:self.downloadMarkerPath
-        atomically:YES];
     self.downloadController =
         [[[VZProgressViewController alloc] initWithTitle:VZL(@"Downloading macOS")] autorelease];
     self.downloadController.heroImage = VZInstallerArtworkForImage(image);
@@ -2966,71 +2952,32 @@ static const CGFloat VZLibraryHorizontalInset = 24.0;
     navigation.modalInPresentation = YES;
     navigation.preferredContentSize = CGSizeMake(620, 560);
     [self presentViewController:navigation animated:YES completion:nil];
-    self.downloadTask = [NSURLSession.sharedSession
-        downloadTaskWithURL:remoteURL
-          completionHandler:^(NSURL *temporaryURL, NSURLResponse *response, NSError *error) {
-              (void)response;
-              NSError *moveError = nil;
-              if (temporaryURL && !self.downloadCancelled) {
-                  [NSFileManager.defaultManager removeItemAtPath:destination error:nil];
-                  [NSFileManager.defaultManager moveItemAtURL:temporaryURL
-                                                        toURL:[NSURL fileURLWithPath:destination]
-                                                        error:&moveError];
-              }
-              dispatch_async(dispatch_get_main_queue(), ^{
-                  [self.downloadTimer invalidate];
-                  self.downloadTimer = nil;
-                  self.downloadTask = nil;
-                  UIApplication.sharedApplication.idleTimerDisabled = NO;
-                  NSError *failure = error ?: moveError;
-                  BOOL cancelled = self.downloadCancelled;
-                  if (!failure) {
-                      [NSFileManager.defaultManager removeItemAtPath:self.downloadMarkerPath
-                                                               error:nil];
-                  } else if (!cancelled) {
-                      // Downloads cannot be resumed. Avoid retaining a stale
-                      // IPSW or marker after an ordinary network failure;
-                      // launch-time cleanup covers abrupt process exits.
-                      [NSFileManager.defaultManager removeItemAtPath:destination
-                                                               error:nil];
-                      [NSFileManager.defaultManager removeItemAtPath:self.downloadMarkerPath
-                                                               error:nil];
-                  }
-                  if (!self.downloadController)
-                      return;
-                  [self.downloadController.navigationController
-                      dismissViewControllerAnimated:YES
-                                         completion:^{
-                                             self.downloadController.cancellationHandler = nil;
-                                             self.downloadController = nil;
-                                             self.downloadDestination = nil;
-                                             self.downloadMarkerPath = nil;
-                                             if (cancelled) {
-                                                 // Cancellation is terminal.
-                                                 // NSURLSession normally
-                                                 // completes with
-                                                 // NSURLErrorCancelled, but
-                                                 // the completion can race
-                                                 // the confirmation UI. Never
-                                                 // turn either outcome into a
-                                                 // restore request.
-                                                 return;
-                                             } else if (failure) {
-                                                 VZPresentFailureReport(self,
-                                                     VZL(@"Download Failed"),
-                                                     failure.localizedDescription,
-                                                     failure.debugDescription,
-                                                     VZFailureSupportOptionNone);
-                                             } else {
-                                                 [self.delegate vmLibrary:self
-                                                     installRestoreImageAtURL:
-                                                         [NSURL fileURLWithPath:destination]
-                                                                         name:name
-                                                                      options:options];
-                                             }
-                                         }];
-              });
-          }];
+    self.downloadTask = [[[VZIPSWDownload alloc] initWithURL:remoteURL
+        destination:destination expectedSize:expected concurrency:VZIPSWDownloadConcurrency()
+        completion:^(NSError *failure) {
+            [self.downloadTimer invalidate];
+            self.downloadTimer = nil;
+            self.downloadTask = nil;
+            UIApplication.sharedApplication.idleTimerDisabled = NO;
+            BOOL cancelled = [failure.domain isEqualToString:NSURLErrorDomain] &&
+                failure.code == NSURLErrorCancelled;
+            VZProgressViewController *progress = self.downloadController;
+            progress.cancellationHandler = nil;
+            self.downloadController = nil;
+            [self dismissViewControllerAnimated:YES completion:^{
+                if (cancelled)
+                    return;
+                if (failure) {
+                    VZPresentFailureReport(self, VZL(@"Download Failed"),
+                        failure.localizedDescription, failure.debugDescription,
+                        VZFailureSupportOptionNone);
+                } else {
+                    [self.delegate vmLibrary:self
+                        installRestoreImageAtURL:[NSURL fileURLWithPath:destination]
+                        name:name options:options];
+                }
+            }];
+        }] autorelease];
     [self.downloadTask resume];
     self.downloadLastBytes = 0;
     self.downloadLastSample = NSDate.date;
@@ -3043,6 +2990,11 @@ static const CGFloat VZLibraryHorizontalInset = 24.0;
                                      int64_t total =
                                          self.downloadTask.countOfBytesExpectedToReceive;
                                      int64_t received = self.downloadTask.countOfBytesReceived;
+                                     if (received < self.downloadLastBytes) {
+                                         self.downloadLastBytes = 0;
+                                         self.downloadLastSample = NSDate.date;
+                                         self.downloadStartedAt = self.downloadLastSample;
+                                     }
                                      if (total > 0) {
                                          float progress = (float)received / (float)total;
                                          self.downloadController.indeterminate = NO;
@@ -3141,8 +3093,6 @@ static const CGFloat VZLibraryHorizontalInset = 24.0;
     _downloadController.cancellationHandler = nil;
     [_downloadController release];
     [_restoreCopyController release];
-    [_downloadDestination release];
-    [_downloadMarkerPath release];
     [_downloadLastSample release];
     [_downloadStartedAt release];
     [super dealloc];

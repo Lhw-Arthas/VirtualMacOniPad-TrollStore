@@ -39,6 +39,7 @@
 "Cancel Installation" = "Installation abbrechen";
 "Cancel Installation?" = "Installation abbrechen?";
 "Cellular" = "Mobilfunk";
+"Choose 2–32 simultaneous requests for new IPSW downloads. When off or unsupported, downloads use one request at a time." = "Für neue IPSW-Downloads sind 2–32 gleichzeitige Anfragen möglich. Ist die Option deaktiviert oder fehlt die Serverunterstützung, wird nur eine Anfrage gleichzeitig gestellt.";
 "Choose a Different Version" = "Andere Version auswählen";
 "Choose a macOS IPSW restore image." = "Wähle ein macOS-IPSW-Wiederherstellungsimage aus.";
 "Choose a name for this Virtual Mac." = "Wählen Sie einen Namen für diesen Virtual Mac.";
@@ -46,6 +47,7 @@
 "Choose whether Virtual Mac opens its library or starts a Virtual Mac." = "Wählen Sie, ob Virtual Mac beim Öffnen die Mediathek anzeigt oder einen Virtual Mac startet.";
 "Compatibility" = "Kompatibilität";
 "Complete Virtual Mac devices and restore images outside Virtual Mac are not removed." = "Vollständige Virtual Macs und Wiederherstellungsimages außerhalb von Virtual Mac werden nicht entfernt.";
+"Concurrent requests" = "Gleichzeitige Anfragen";
 "Configuration failed: %@" = "Konfiguration fehlgeschlagen: %@";
 "Configure %@" = "%@ konfigurieren";
 "Continue" = "Fortfahren";
@@ -173,6 +175,7 @@
 "OpenGL Acceleration requires macOS Sonoma or later." = "OpenGL-Beschleunigung erfordert macOS Sonoma oder neuer.";
 "Options" = "Optionen";
 "Out of Video Memory" = "Nicht genügend Grafikspeicher";
+"Parallel IPSW Downloads" = "Parallele IPSW-Downloads";
 "People have dreamed of running macOS on iPad for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Seit mehr als einem Jahrzehnt träumen Menschen davon, macOS auf dem iPad auszuführen. Heute wird dieser Traum wahr. Erstellen Sie einen virtuellen Mac, um loszulegen.";
 "People have dreamed of taking macOS wherever they go for more than a decade. Today, that dream comes true. Create a Virtual Mac to get started." = "Seit mehr als einem Jahrzehnt träumen Menschen davon, macOS überallhin mitzunehmen. Heute wird dieser Traum Wirklichkeit. Erstelle einen virtuellen Mac, um loszulegen.";
 "Pixels Per Inch" = "Pixel pro Zoll";
@@ -267,6 +270,7 @@
 "Touch" = "Touch";
 "Touch and Hold Right Click" = "Gedrückthalten als Rechtsklick";
 "Touch and Hold to Secondary Click" = "Berühren und halten Sie für einen sekundären Klick";
+"TrollStore Port By" = "Portierung für TrollStore von";
 "Turn Off Virtual Mac Guest Tools?" = "Virtual Mac-Gastwerkzeuge deaktivieren?";
 "Two Finger Tap Right Click" = "Zweifingertipp als Rechtsklick";
 "Two Finger Tap to Secondary Click" = "Zwei-Finger-Tippen für sekundären Klick";
