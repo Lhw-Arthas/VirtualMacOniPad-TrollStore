@@ -568,7 +568,7 @@ class ReceiptTests(unittest.TestCase):
 
 
 def mux_receipt(data, error=0):
-    """Independent decoder for the local arm64 receipt. EOF alone proves no entry was seen."""
+    """Decode the main portion of the local arm64 receipt."""
     if not data:
         return ("unknown" if error else "unobserved", "unknown")
     if data[0] != ord("E"):
@@ -584,6 +584,15 @@ def mux_receipt(data, error=0):
                                             expected > 0 and -1 <= written < expected):
                 return "seen", "F"
     return "seen", "unknown"
+
+
+def mux_stages(data, error=0):
+    """Decode only a leading constructor marker and its optional single-byte outcome."""
+    prefix = re.match(rb"P([WDF])?", data)
+    entry, log = mux_receipt(data[prefix.end():] if prefix else data, error)
+    if prefix:
+        return "seen", (prefix[1] or b"unknown").decode(), entry, log
+    return ("unknown" if entry == "unknown" else "unobserved"), "unknown", entry, log
 
 
 def mux_sender(data):
@@ -708,17 +717,76 @@ class MuxTests(unittest.TestCase):
 
     def test_mux_premain_marker(self):
         ordered(MUX, "static MuxEntryResult mux_event(", "errno = saved;",
-                "__attribute__((constructor))", "static void record_before_main(void)",
-                'mux_event("premain", 0);', "int main(", "send_entry(argc, argv)",
+                "static int receipt_fd(", "argc != 2", "strtol(", "value <= STDERR_FILENO",
+                "value > INT_MAX", "__attribute__((constructor))", "static void record_before_main(int argc,",
+                "int saved = errno;", "receipt_fd(argc, argv)", "fd >= 0", "getsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE",
+                "noPipe &&", 'send(fd, "P", 1, MSG_DONTWAIT) == 1', 'mux_event("premain", 0);',
+                "if (marked)", "result.outcome", "send(fd, &outcome, 1, MSG_DONTWAIT)", "errno = saved;",
+                "static int send_entry(", "receipt_fd(argc, argv)", 'send(fd, "E", 1, MSG_DONTWAIT)',
+                "int main(", "send_entry(argc, argv)",
                 'mux_event("entry", 0);')
-        body = MUX.split("static void record_before_main(void)", 1)[1].split("}", 1)[0]
-        self.assertRegex(body, r'^\s*\{\s*mux_event\("premain", 0\);\s*$')
+        body = MUX.split("static void record_before_main(", 1)[1].split("\n}", 1)[0]
+        self.assertNotRegex(body, r"STDIN_FILENO|close\(|signal\(|return\b|sleep\(|setsockopt\(")
+        self.assertEqual(body.count("send("), 2)
         fmt, = re.findall(r'"(MUX1 p=%d stage=%s err=%d)\\n"', MUX)
         marker = fmt % (78, "premain", 0)
         self.assertEqual(prior_result(pack(marker)), ("none", None))
         self.assertEqual(prior_result(pack(marker, "INSTALL_FAILED\tinstaller: Broken pipe")),
                          ("failure", "supervisor"))
         self.assertEqual(mux_receipt(b""), ("unobserved", "unknown"))
+
+    def test_mux_premain_decoder(self):
+        ordered(SUPERVISOR, "static void finish_receipt(", "2 + 1 + sizeof(MuxEntryResult) + 1",
+                "MSG_DONTWAIT", "close(fd)", "data[0] == 'P'", "premain && used > 1",
+                "case 'W'", "case 'D'", "case 'F'", "used > offset", "data[offset] == 'E'",
+                "!premain && !entry && (error || used)", "used == offset + 1 + sizeof(result)",
+                "data + offset + 1", "valid_entry_result(", "premain=%s prelog=%s", "initState, prelog",
+                "used != offset + (entry ? 1 : 0)", "EPROTO", "premain=%s prelog=%s", "initState, prelog",
+                "probe=failed entry=unknown log=unknown err=%d premain=unknown prelog=unknown")
+        unknown = ("unknown", "unknown")
+        missing = ("unobserved", "unknown")
+        self.assertEqual(mux_stages(b""), missing + missing)
+        self.assertEqual(mux_stages(b"", 35), unknown + unknown)
+        for legacy in (b"E", b"EP", b"EPWE", b"E\0"):
+            for error in (0, 35):
+                self.assertEqual(mux_stages(legacy, error), missing + ("seen", "unknown"))
+        for bad in (b"W", b"RPE", b"\0PE", b"DP", b"F"):
+            self.assertEqual(mux_stages(bad), unknown + unknown)
+        for bad in (b"PPE", b"P?E", b"P\0E", b"PR"):
+            self.assertEqual(mux_stages(bad), ("seen", "unknown") + unknown)
+        for tag in (b"", b"W", b"D", b"F"):
+            pre = ("seen", tag.decode() or "unknown")
+            prefix = b"P" + tag
+            self.assertEqual(mux_stages(prefix), pre + missing)
+            self.assertEqual(mux_stages(prefix, 35), pre + unknown)
+            self.assertEqual(mux_stages(prefix + b"?E"), pre + unknown)
+            for outcome, err, n, size in [("W", 0, 32, 32), ("F", 28, -1, 32), ("D", 9, 0, 0)]:
+                main = b"E" + struct.pack("<4i", ord(outcome), err, n, size)
+                self.assertEqual(mux_stages(main), missing + ("seen", outcome))
+                self.assertEqual(mux_stages(prefix + main), pre + ("seen", outcome))
+                for end in range(1, len(main)):
+                    self.assertEqual(mux_stages(prefix + main[:end]), pre + ("seen", "unknown"))
+                self.assertEqual(mux_stages(prefix + main, 35), pre + ("seen", "unknown"))
+                self.assertEqual(mux_stages(prefix + main + b"x"), pre + ("seen", "unknown"))
+
+    def test_mux_premain_trace(self):
+        formats = re.findall(r'"(mux\.diag child=%d [^"]+)"', SUPERVISOR)
+        self.assertEqual(len(formats), 3)
+        self.assertTrue(all(" premain=" in fmt and " prelog=" in fmt for fmt in formats))
+        full, partial, failed = formats
+        records = [failed % (78, 24)]
+        for state, tag in (("seen", "W"), ("seen", "D"), ("seen", "F"),
+                           ("seen", "unknown"), ("unobserved", "unknown"), ("unknown", "unknown")):
+            records.append(partial % (78, "unobserved", 0, state, tag))
+            records.append(full % (78, "F", 28, -1, 32, state, tag))
+        for record in records:
+            evidence = child(record)
+            self.assertLess(len(pack(evidence)), 256)
+            events = ok + [child("mux.start child=78"), child("fail stage=mux.ready err=32"),
+                           child("mux.wait child=78 phase=before sig=9"), evidence]
+            self.assertEqual(classify(trial(events, wait(1, "failure"))), "mux.ready")
+            self.assertEqual(classify(trial(ready + [cancel, stop, evidence], wait(), [cleanup])), "user.cancel")
+            self.assertEqual(classify(trial(ready + [evidence], wait(0, "success"), [complete])), "success")
 
     def test_startup_before_reap(self):
         ordered(SUPERVISOR, 'muxPhase && !strcmp(muxPhase, "before")', "info.si_pid != pid",

@@ -88,7 +88,7 @@ static void finish_receipt(pid_t child, int fd)
 {
     if (fd < 0)
         return;
-    unsigned char data[1 + sizeof(MuxEntryResult) + 1];
+    unsigned char data[2 + 1 + sizeof(MuxEntryResult) + 1];
     size_t used = 0;
     int error = 0;
     while (used < sizeof(data)) {
@@ -100,20 +100,39 @@ static void finish_receipt(pid_t child, int fd)
         used += (size_t)n;
     }
     close(fd);
-    bool entry = used && data[0] == 'E';
+    // Only consume a recognized prefix. A missing write result leaves 'E'
+    // intact. Never search malformed data or the binary record for a marker.
+    bool premain = used && data[0] == 'P';
+    size_t offset = premain ? 1 : 0;
+    const char *prelog = "unknown";
+    if (premain && used > 1) {
+        switch (data[1]) {
+            case 'W': prelog = "W"; offset++; break;
+            case 'D': prelog = "D"; offset++; break;
+            case 'F': prelog = "F"; offset++; break;
+        }
+    }
+    bool entry = used > offset && data[offset] == 'E';
+    // A recognized E also fixes the end of the initializer prefix, even
+    // when the later binary result is incomplete or malformed.
+    const char *initState = premain ? "seen" : "unobserved";
+    if (!premain && !entry && (error || used))
+        initState = "unknown";
     MuxEntryResult result;
-    if (!error && entry && used == 1 + sizeof(result)) {
-        memcpy(&result, data + 1, sizeof(result));
+    if (!error && entry && used == offset + 1 + sizeof(result)) {
+        memcpy(&result, data + offset + 1, sizeof(result));
         if (valid_entry_result(result)) {
-            launcher_event("mux.diag child=%d probe=ok entry=seen log=%c err=%d written=%d expected=%d",
-                           child, result.outcome, result.error, result.written, result.expected);
+            launcher_event("mux.diag child=%d probe=ok entry=seen log=%c err=%d written=%d expected=%d premain=%s prelog=%s",
+                           child, result.outcome, result.error, result.written, result.expected,
+                           initState, prelog);
             return;
         }
     }
-    if (!error && used && !(entry && used == 1))
+    if (!error && used != offset + (entry ? 1 : 0))
         error = EPROTO;
     const char *state = entry ? "seen" : error ? "unknown" : "unobserved";
-    launcher_event("mux.diag child=%d probe=ok entry=%s log=unknown err=%d", child, state, error);
+    launcher_event("mux.diag child=%d probe=ok entry=%s log=unknown err=%d premain=%s prelog=%s",
+                   child, state, error, initState, prelog);
 }
 
 static int start_mux(pid_t *child, int *control, int *receipt, int *probeError)
@@ -528,7 +547,8 @@ static int run_session(int dir, const char *tool, char **args)
     unsetenv("VZ_PAIR_ROOT");
     launcher_event("mux.start child=%d", mux);
     if (probeError)
-        launcher_event("mux.diag child=%d probe=failed entry=unknown log=unknown err=%d", mux, probeError);
+        launcher_event("mux.diag child=%d probe=failed entry=unknown log=unknown err=%d premain=unknown prelog=unknown",
+                       mux, probeError);
     error = wait_ready(control, dir);
     if (!error) {
         finish_receipt(mux, receipt);

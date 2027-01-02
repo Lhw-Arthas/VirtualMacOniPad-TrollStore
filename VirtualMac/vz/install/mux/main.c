@@ -9,6 +9,7 @@
 #include <sys/time.h>
 #include <sys/un.h>
 #include <signal.h>
+#include <stdbool.h>
 #include <device.h>
 
 static volatile sig_atomic_t stopping;
@@ -50,26 +51,44 @@ static MuxEntryResult mux_event(const char *stage, int error)
     return result;
 }
 
-// Positive evidence that this image reached an initializer, even if main's
-// private receipt never arrives. Do not touch either socket before main.
-__attribute__((constructor))
-static void record_before_main(void)
+static int receipt_fd(int argc, char **argv)
 {
-    mux_event("premain", 0);
-}
-
-// The optional descriptor is passed only to this child. A lost prefix must
-// never be followed by a result that might look like a new prefix.
-static int send_entry(int argc, char **argv)
-{
-    if (argc != 2)
+    if (argc != 2 || !argv || !argv[1] || argv[1][0] < '1' || argv[1][0] > '9')
         return -1;
     char *end;
     errno = 0;
     long value = strtol(argv[1], &end, 10);
     if (errno || *end || value <= STDERR_FILENO || value > INT_MAX)
         return -1;
-    int fd = (int)value;
+    return (int)value;
+}
+
+// Darwin dyld supplies argc and argv to initializers. Before main installs its
+// signal handlers, only send on the launcher's SIGPIPE-protected descriptor.
+// One-byte writes keep a lost result from consuming any part of main's 'E'.
+__attribute__((constructor))
+static void record_before_main(int argc, char **argv)
+{
+    int saved = errno;
+    int fd = receipt_fd(argc, argv);
+    int noPipe = 0;
+    socklen_t size = sizeof(noPipe);
+    bool marked = fd >= 0 && !getsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noPipe, &size) &&
+                  size == sizeof(noPipe) && noPipe && send(fd, "P", 1, MSG_DONTWAIT) == 1;
+    MuxEntryResult result = mux_event("premain", 0);
+    if (marked) {
+        char outcome = (char)result.outcome;
+        (void)send(fd, &outcome, 1, MSG_DONTWAIT);
+    }
+    errno = saved;
+}
+
+// A failed initializer receipt must not disable the independent main marker.
+static int send_entry(int argc, char **argv)
+{
+    int fd = receipt_fd(argc, argv);
+    if (fd < 0)
+        return -1;
     if (send(fd, "E", 1, MSG_DONTWAIT) == 1)
         return fd;
     close(fd);
