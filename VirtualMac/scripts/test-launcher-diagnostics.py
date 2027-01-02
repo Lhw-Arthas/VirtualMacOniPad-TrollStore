@@ -127,7 +127,7 @@ HOST_EVENTS = {"begin", "spawn.ok", "start.fail", "wait", "cancel.request", "can
 RECEIPT_EVENTS = {"receipt.sent", "receipt.unavailable", "receipt.fail"}
 CHILD_EVENTS = RECEIPT_EVENTS | {
     "entry", "identity.ok", "identity.fail", "check.fail", "log.ready", "supervise.begin",
-    "mux.start", "mux.control", "mux.ready", "mux.wait", "mux.reason", "mux.diag", "mux.startup", "mux.probe",
+    "mux.start", "mux.gate", "mux.control", "mux.ready", "mux.wait", "mux.reason", "mux.diag", "mux.startup", "mux.probe",
     "installer.start", "installer.wait", "stop", "fail",
     "supervise.end", "trace.degraded",
 }
@@ -887,6 +887,47 @@ class MuxTests(unittest.TestCase):
                 'report_failure("mux.ready", error)', "probe_mux(control, deadline)",
                 "check_control(-1, 0, 0)", "wait_ready(control, dir, mux)", "check_control(control, 100, 0)")
         self.assertEqual(SUPERVISOR.count("record_hangup("), 2)
+
+    def test_opt_in_mux_suspend(self):
+        ordered(SUPERVISOR, "static bool mux_suspend_requested(", '"VZ_STORAGE_ROOT", "USBMux-Suspend-Test"',
+                "lstat(path, &st)", "!S_ISDIR(st.st_mode)", 'error ? "normal" : "suspended"',
+                "error == ENOENT ? 0 : error", "return !error;",
+                "static int start_mux(", "posix_spawnattr_t *attr = NULL;", "if (spawn->suspended)",
+                "posix_spawnattr_init(&attributes)", "if (!error)", "attr = &attributes;",
+                "posix_spawnattr_setflags(attr, POSIX_SPAWN_START_SUSPENDED)", "if (!error)",
+                "posix_spawn(child, path, &actions, attr, args, environ)", "if (attr)",
+                "posix_spawnattr_destroy(attr)", "posix_spawn_file_actions_destroy(&actions)")
+        gate = SUPERVISOR.split("static int resume_test_mux(", 1)[1].split("\n}", 1)[0]
+        ordered(gate, "check_control(-1, 50, 0)", "error == ECANCELED", "waitid(P_PID, (id_t)pid,",
+                "WEXITED | WSTOPPED | WNOWAIT | WNOHANG", "errno == EINTR", "if (stopping)",
+                "info.si_pid != pid", 'report_failure("mux.gate"', "info.si_pid == pid",
+                "CLD_KILLED", "CLD_DUMPED", "CLD_EXITED", "state=exited resume=skipped", "return 0;",
+                'CLD_STOPPED ? "stopped" : "unknown"', "kill(pid, SIGCONT)",
+                'error ? "failed" : "sent"', 'error != ESRCH ? report_failure("mux.resume"')
+        self.assertEqual(gate.count("kill("), 1)
+        self.assertNotRegex(gate, r"\b(?:waitpid|reap_child|terminate_child|read|recv|send|write)\(")
+        ordered(SUPERVISOR, "static int run_session(", "spawn.suspended = mux_suspend_requested();",
+                "start_mux(&mux,", "if (spawn.suspended)", "error = resume_test_mux(mux);",
+                "if (!error)", "error = wait_ready(control, dir, mux);", "start_installer(",
+                'reap_child(mux, WNOHANG, "before", &spawn, early)', "if (!reaped)", "terminate_child(mux, false)")
+
+    def test_mux_gate_replay(self):
+        self.assertIn("mux.gate", CHILD_EVENTS)
+        start = ok + [child("mux.gate mode=suspended err=0"), child("mux.start child=78")]
+        for observation in ("state=exited resume=skipped", "state=stopped resume=sent err=0",
+                            "state=unknown resume=sent err=0", "state=stopped resume=failed err=3"):
+            events = start + [child("mux.gate child=78 " + observation),
+                              child("fail stage=mux.ready err=32"), child("mux.wait child=78 phase=before sig=9")]
+            self.assertEqual(read_event(pack(*trial(events, wait(1, "failure")))), "mux.ready")
+        failed = start + [child("mux.gate child=78 state=stopped resume=failed err=1"),
+                          child("fail stage=mux.resume err=1"), child("mux.wait child=78 phase=kill sig=9")]
+        self.assertEqual(classify(trial(failed, wait(1, "failure"))), "mux.resume")
+        self.assertEqual(classify(trial(start + [cancel, stop], wait(), [cleanup])), "user.cancel")
+        for mode in ("normal", "suspended"):
+            events = ok + [child("mux.gate mode=" + mode + " err=0"), child("mux.start child=78")]
+            if mode == "suspended":
+                events.append(child("mux.gate child=78 state=stopped resume=sent err=0"))
+            self.assertEqual(classify(trial(events + ready[len(ok)+1:], wait(0, "success"), [complete])), "success")
 
     def test_mux_hangup_timing_replay(self):
         specs = re.findall(r'launcher_event\("(mux\.startup [^"]+)"', SUPERVISOR)

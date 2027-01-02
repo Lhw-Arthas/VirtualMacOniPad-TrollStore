@@ -138,7 +138,24 @@ static void finish_receipt(pid_t child, int fd)
 
 typedef struct {
     uint64_t before, after;
+    bool suspended;
 } MuxSpawnTimes;
+
+// A folder in the app's shared Documents/VirtualMac lets the same installed
+// build serve as its own control. Never read contents or follow a marker link.
+static bool mux_suspend_requested(void)
+{
+    char path[PATH_MAX];
+    struct stat st;
+    int error = VZChildPath(path, sizeof(path), "VZ_STORAGE_ROOT", "USBMux-Suspend-Test");
+    if (!error && lstat(path, &st))
+        error = errno;
+    if (!error && !S_ISDIR(st.st_mode))
+        error = ENOTDIR;
+    launcher_event("mux.gate mode=%s err=%d", error ? "normal" : "suspended",
+                   error == ENOENT ? 0 : error);
+    return !error;
+}
 
 static int start_mux(pid_t *child, int *control, int *receipt, int *probeError, MuxSpawnTimes *spawn)
 {
@@ -171,9 +188,22 @@ static int start_mux(pid_t *child, int *control, int *receipt, int *probeError, 
                 close(ends[1]);
                 ends[0] = ends[1] = -1;
             }
-            spawn->before = mach_absolute_time();
-            error = posix_spawn(child, path, &actions, NULL, args, environ);
-            spawn->after = mach_absolute_time();
+            posix_spawnattr_t attributes;
+            posix_spawnattr_t *attr = NULL;
+            if (spawn->suspended) {
+                error = posix_spawnattr_init(&attributes);
+                if (!error) {
+                    attr = &attributes;
+                    error = posix_spawnattr_setflags(attr, POSIX_SPAWN_START_SUSPENDED);
+                }
+            }
+            if (!error) {
+                spawn->before = mach_absolute_time();
+                error = posix_spawn(child, path, &actions, attr, args, environ);
+                spawn->after = mach_absolute_time();
+            }
+            if (attr)
+                posix_spawnattr_destroy(attr);
         }
         posix_spawn_file_actions_destroy(&actions);
     }
@@ -598,6 +628,37 @@ static void terminate_child(pid_t pid, bool group)
     reap_child(pid, 0, group ? NULL : "kill", NULL, NULL);
 }
 
+// The test holds only this child. Observe without reaping so that the normal
+// readiness, exit-reason and waitpid paths still own the actual failure.
+static int resume_test_mux(pid_t pid)
+{
+    int error = check_control(-1, 50, 0);
+    if (error)
+        return error == ECANCELED ? error : report_failure("mux.gate", error);
+
+    siginfo_t info = {0};
+    int rc;
+    do {
+        rc = waitid(P_PID, (id_t)pid, &info, WEXITED | WSTOPPED | WNOWAIT | WNOHANG);
+    } while (rc < 0 && errno == EINTR && !stopping);
+    if (stopping)
+        return check_control(-1, 0, 0);
+    if (rc < 0 || (info.si_pid && info.si_pid != pid))
+        return report_failure("mux.gate", rc < 0 ? errno : EPROTO);
+
+    if (info.si_pid == pid && (info.si_code == CLD_KILLED || info.si_code == CLD_DUMPED ||
+                               info.si_code == CLD_EXITED)) {
+        launcher_event("mux.gate child=%d state=exited resume=skipped", pid);
+        return 0;
+    }
+    const char *state = info.si_pid == pid && info.si_code == CLD_STOPPED ? "stopped" : "unknown";
+    error = kill(pid, SIGCONT) ? errno : 0;
+    launcher_event("mux.gate child=%d state=%s resume=%s err=%d",
+                   pid, state, error ? "failed" : "sent", error);
+    // An exit racing SIGCONT must still be diagnosed via the original channel.
+    return error && error != ESRCH ? report_failure("mux.resume", error) : 0;
+}
+
 static int run_session(int dir, const char *tool, char **args, MuxStartupExit *startupExit)
 {
     pid_t mux = 0, installer = 0;
@@ -606,6 +667,7 @@ static int run_session(int dir, const char *tool, char **args, MuxStartupExit *s
     int error = check_control(-1, 0, 0);
     if (error)
         return error == ECANCELED ? error : report_failure("control", error);
+    spawn.suspended = mux_suspend_requested();
     error = start_mux(&mux, &control, &receipt, &probeError, &spawn);
     if (error)
         return report_failure("mux.start", error);
@@ -614,7 +676,10 @@ static int run_session(int dir, const char *tool, char **args, MuxStartupExit *s
     if (probeError)
         launcher_event("mux.diag child=%d probe=failed entry=unknown log=unknown err=%d premain=unknown prelog=unknown",
                        mux, probeError);
-    error = wait_ready(control, dir, mux);
+    if (spawn.suspended)
+        error = resume_test_mux(mux);
+    if (!error)
+        error = wait_ready(control, dir, mux);
     // Decide here. A later EPIPE from a running session is not a startup failure.
     MuxStartupExit *early = error == EPIPE ? startupExit : NULL;
     if (!error) {
