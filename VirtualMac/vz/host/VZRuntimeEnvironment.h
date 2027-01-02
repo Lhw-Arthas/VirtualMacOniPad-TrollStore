@@ -7,6 +7,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <stdio.h>
+#include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -66,6 +67,29 @@ static inline FILE *VZOpenLog(const char *leaf, int truncateFile)
     if (!stream)
         close(fd);
     return stream;
+}
+
+// One bounded append per event. Only the host supplies the attempt UUID.
+// The launcher can report its PID before reading any paths or environment.
+static inline void VZWriteLauncherEvent(int fd, const char *attemptID,
+                                        const char *format, va_list args)
+{
+    if (fd < 0)
+        return;
+    int saved = errno;
+    char line[256];
+    int prefix = attemptID
+        ? snprintf(line, sizeof(line), "LCH1 a=%s ev=", attemptID)
+        : snprintf(line, sizeof(line), "LCH1 p=%d ev=", (int)getpid());
+    if (prefix > 0 && (size_t)prefix < sizeof(line)) {
+        size_t remaining = sizeof(line) - (size_t)prefix;
+        int length = vsnprintf(line + prefix, remaining, format, args);
+        if (length > 0 && (size_t)length < remaining) {
+            line[prefix + length] = '\n';
+            (void)write(fd, line, (size_t)(prefix + length + 1));
+        }
+    }
+    errno = saved;
 }
 
 // The compound literal lives until the end of the calling block.

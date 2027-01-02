@@ -10,6 +10,57 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+// Only the install invocation inherits the app's diagnostic stream.
+static int traceFD = -1;
+
+void launcher_event(const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    VZWriteLauncherEvent(traceFD, NULL, format, args);
+    va_end(args);
+}
+
+static void begin_trace(void)
+{
+    int saved = errno;
+    struct stat info;
+    int flags = fcntl(STDERR_FILENO, F_GETFL);
+    if (flags >= 0 && (flags & O_APPEND) && !fstat(STDERR_FILENO, &info) &&
+        S_ISREG(info.st_mode) && info.st_nlink == 1) {
+        traceFD = STDERR_FILENO;
+        launcher_event("entry");
+    }
+    errno = saved;
+}
+
+// Keep the inherited app log separate from Installer.install.log. There are
+// no concurrent spawns in this process. Never pass the copy to either child.
+static void preserve_trace(void)
+{
+    if (traceFD < 0)
+        return;
+    int saved = errno;
+    int copy = fcntl(traceFD, F_DUPFD, 3);
+    if (copy >= 0 && fcntl(copy, F_SETFD, FD_CLOEXEC) < 0) {
+        close(copy);
+        copy = -1;
+    }
+    if (copy < 0)
+        launcher_event("trace.degraded");
+    traceFD = copy;
+    errno = saved;
+}
+
+static int check_failure(const char *stage, int error)
+{
+    if (error)
+        launcher_event("check.fail stage=%s rc=2 err=%d", stage, error);
+    else
+        launcher_event("check.fail stage=%s rc=2", stage);
+    return 2;
+}
+
 static bool suffix(const char *value, const char *ending)
 {
     size_t length = strlen(value), n = strlen(ending);
@@ -78,25 +129,37 @@ static bool decimal(const char *text)
 
 int main(int argc, char **argv)
 {
-    if (geteuid() != 0 || getegid() != 0)
+    bool deleting = argc == 3 && !strcmp(argv[1], "--delete-artifact");
+    if (!deleting)
+        begin_trace();
+    if (geteuid() != 0 || getegid() != 0) {
+        launcher_event("identity.fail rc=1");
         return 1;
+    }
+    launcher_event("identity.ok");
     const char *root = getenv("VZ_STORAGE_ROOT");
     const char *documents = getenv("VZ_DOCUMENTS_ROOT");
     char expected[PATH_MAX], actual[PATH_MAX], base[PATH_MAX];
-    if (!root || !documents || documents[0] != '/' ||
-        VZChildPath(expected, sizeof(expected), "VZ_DOCUMENTS_ROOT", "VirtualMac") ||
-        !realpath(expected, base) || !realpath(root, actual) || strcmp(base, actual))
-        return 2;
+    if (!root || !documents || documents[0] != '/')
+        return check_failure("root", 0);
+    int pathError = VZChildPath(expected, sizeof(expected), "VZ_DOCUMENTS_ROOT", "VirtualMac");
+    if (pathError)
+        return check_failure("root", pathError);
+    if (!realpath(expected, base) || !realpath(root, actual))
+        return check_failure("root", errno);
+    if (strcmp(base, actual))
+        return check_failure("root", 0);
     int parent = openDirectory(AT_FDCWD, documents);
     if (parent < 0)
-        return 2;
+        return check_failure("documents", errno);
     int storage = openDirectory(parent, "VirtualMac");
+    int storageError = storage < 0 ? errno : 0;
     close(parent);
     if (storage < 0 || strcmp(expected, root))
-        return 2;
+        return check_failure("storage", storageError);
     int images = openDirectory(storage, "Restore Images");
     int attempts = openDirectory(storage, "Installations");
-    if (argc == 3 && !strcmp(argv[1], "--delete-artifact")) {
+    if (deleting) {
         const char *item = under(argv[2], root);
         if (!item)
             return 2;
@@ -109,7 +172,7 @@ int main(int argc, char **argv)
         return 2;
     }
     if (argc != 8 || images < 0 || attempts < 0)
-        return 2;
+        return check_failure("args", 0);
 
     const char *imagePath = under(argv[1], root);
     const char *image = imagePath ? under(imagePath, "Restore Images") : NULL;
@@ -123,14 +186,14 @@ int main(int argc, char **argv)
         separator - stage > NAME_MAX ||
         !decimal(argv[5]) || !decimal(argv[6]) || !decimal(argv[7]) ||
         strtoull(argv[6], NULL, 10) != VZ_RESTORE_MEMORY_BYTES)
-        return 2;
+        return check_failure("paths", 0);
     char attempt[NAME_MAX+1];
     memcpy(attempt, stage, separator - stage);
     attempt[separator - stage] = 0;
     size_t prefix = (size_t)(separator - argv[2]);
     if (!leaf(attempt) || !suffix(attempt, ".installation") ||
         strncmp(argv[2], argv[4], prefix) || strcmp(argv[4]+prefix, "/Installer.install.log"))
-        return 2;
+        return check_failure("attempt", 0);
 
     struct stat info;
     int directory = openDirectory(attempts, attempt);
@@ -138,15 +201,20 @@ int main(int argc, char **argv)
         !S_ISREG(info.st_mode) ||
         fstatat(directory, separator+1, &info, AT_SYMLINK_NOFOLLOW) == 0 || errno != ENOENT ||
         fstatat(storage, destination, &info, AT_SYMLINK_NOFOLLOW) == 0 || errno != ENOENT)
-        return 2;
+        return check_failure("files", 0);
     int log = openat(directory, "Installer.install.log",
                      O_WRONLY | O_APPEND | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
-    if (log < 0 || fstat(log, &info) || !S_ISREG(info.st_mode) || info.st_nlink != 1 ||
-        dup2(log, STDOUT_FILENO) < 0 || dup2(log, STDERR_FILENO) < 0)
-        return 2;
+    if (log < 0 || fstat(log, &info))
+        return check_failure("redirect", errno);
+    if (!S_ISREG(info.st_mode) || info.st_nlink != 1)
+        return check_failure("redirect", 0);
+    preserve_trace();
+    if (dup2(log, STDOUT_FILENO) < 0 || dup2(log, STDERR_FILENO) < 0)
+        return check_failure("redirect", errno);
     close(log);
     setlinebuf(stdout);
     setlinebuf(stderr);
+    launcher_event("log.ready");
 
     // This process must never use the normal boot guest policy or endpoints.
     unsetenv("VZ_GUEST_RUNTIME_POLICY");
@@ -155,9 +223,12 @@ int main(int argc, char **argv)
     unsetenv("VZ_VMM_ENDPOINT_FILE");
     unsetenv("VZ_INSTALLATION_ENDPOINT_FILE");
     char stderrPath[PATH_MAX], tool[PATH_MAX];
-    if (VZChildPath(stderrPath, sizeof(stderrPath), "VZ_LOG_ROOT", "restore-vmm.stderr.log") ||
-        VZChildPath(tool, sizeof(tool), "VZ_RUNTIME_ROOT", VZ_INSTALL_TOOL_RELATIVE) ||
-        setenv("VZ_INSTALL_CPU_COUNT", argv[5], 1) ||
+    pathError = VZChildPath(stderrPath, sizeof(stderrPath), "VZ_LOG_ROOT", "restore-vmm.stderr.log");
+    if (!pathError)
+        pathError = VZChildPath(tool, sizeof(tool), "VZ_RUNTIME_ROOT", VZ_INSTALL_TOOL_RELATIVE);
+    if (pathError)
+        return check_failure("env", pathError);
+    if (setenv("VZ_INSTALL_CPU_COUNT", argv[5], 1) ||
         setenv("VZ_INSTALL_STORAGE_SIZE", argv[7], 1) ||
         setenv("VZ_VMM_STDERR_LOG", stderrPath, 1) ||
         setenv("VZ_DEBUG_LOGGING", "1", 1) ||
@@ -166,12 +237,18 @@ int main(int argc, char **argv)
         setenv("VMMHOOK_FAKE_USB", "1", 1) ||
         setenv("VMMHOOK_TRACE_IOKIT", "1", 1) ||
         setenv("VMMHOOK_TRACE_XPC_LIMIT", "200", 1))
-        return 2;
+        return check_failure("env", errno);
     struct stat toolInfo;
-    if (lstat(tool, &toolInfo) || !S_ISREG(toolInfo.st_mode))
-        return 2;
+    if (lstat(tool, &toolInfo))
+        return check_failure("tool", errno);
+    if (!S_ISREG(toolInfo.st_mode))
+        return check_failure("tool", 0);
     char *args[] = {tool, argv[1], argv[2], argv[3], NULL};
+    launcher_event("supervise.begin");
     int error = supervise_restore(tool, args);
+    launcher_event("supervise.end rc=%d err=%d", error ? 1 : 0, error);
+    if (traceFD >= 3)
+        close(traceFD);
     if (error)
         fprintf(stderr, "INSTALL_FAILED\tinstaller: %s\n", strerror(error));
     return error ? 1 : 0;

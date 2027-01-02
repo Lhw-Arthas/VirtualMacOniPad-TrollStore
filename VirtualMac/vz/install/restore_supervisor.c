@@ -20,6 +20,12 @@ static void stop_restore(int sig)
     stopping = 1;
 }
 
+static int report_failure(const char *stage, int error)
+{
+    launcher_event("fail stage=%s err=%d", stage, error);
+    return error;
+}
+
 static int remove_socket(int dir, const char *leaf)
 {
     struct stat st;
@@ -87,8 +93,15 @@ static int check_control(int mux, int timeout, bool starting)
 {
     struct pollfd fds[] = {{STDIN_FILENO, POLLIN, 0}, {mux, POLLIN, 0}};
     int n = poll(fds, 2, timeout);
-    if (stopping || fds[0].revents)
+    if (stopping || fds[0].revents) {
+        // A readable pipe can also indicate EOF. The host request and cleanup
+        // events distinguish user cancellation from loss of the parent.
+        short events = fds[0].revents;
+        bool input = (events & (POLLIN | POLLHUP)) && !(events & (POLLERR | POLLNVAL));
+        const char *source = stopping ? "signal" : (input ? "stdin" : "control");
+        launcher_event("stop stage=%s err=ECANCELED", source);
         return ECANCELED;
+    }
     if (n < 0 && errno != EINTR)
         return errno;
     if (n <= 0)
@@ -170,14 +183,17 @@ static int wait_ready(int control, int dir)
         if (error == EAGAIN)
             continue;
         if (error)
-            return error;
+            return error == ECANCELED ? error : report_failure("mux.ready", error);
         struct stat st;
         if (fstatat(dir, VZ_MUX_SOCKET, &st, AT_SYMLINK_NOFOLLOW) ||
             !S_ISSOCK(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 0077))
-            return EPERM;
-        return probe_mux(control, deadline);
+            return report_failure("mux.socket", EPERM);
+        error = probe_mux(control, deadline);
+        if (error && error != ECANCELED)
+            return report_failure("mux.probe", error);
+        return error;
     }
-    return ETIMEDOUT;
+    return report_failure("mux.ready", ETIMEDOUT);
 }
 
 static void terminate_child(pid_t pid, bool group)
@@ -204,24 +220,37 @@ static int run_session(int dir, const char *tool, char **args)
     pid_t mux = 0, installer = 0;
     int control = -1;
     int error = check_control(-1, 0, false);
-    if (!error)
-        error = start_mux(&mux, &control);
     if (error)
-        return error;
+        return error == ECANCELED ? error : report_failure("control", error);
+    error = start_mux(&mux, &control);
+    if (error)
+        return report_failure("mux.start", error);
     unsetenv("VZ_PAIR_ROOT");
+    launcher_event("mux.start child=%d", mux);
     error = wait_ready(control, dir);
     if (!error) {
         printf("INSTALL_USBMUX_READY pid=%d\n", mux);
+        launcher_event("mux.ready child=%d", mux);
         error = start_installer(&installer, tool, args);
-        if (error)
+        if (error) {
+            report_failure("installer.spawn", error);
             installer = 0;
+        }
     }
-    if (!error)
+    if (!error) {
         printf("INSTALL_LAUNCHED pid=%d\n", installer);
+        launcher_event("installer.start child=%d", installer);
+    }
     while (!error) {
         int status;
         pid_t done = waitpid(installer, &status, WNOHANG);
         if (done == installer) {
+            if (WIFEXITED(status))
+                launcher_event("installer.wait child=%d exit=%d", installer, WEXITSTATUS(status));
+            else if (WIFSIGNALED(status))
+                launcher_event("installer.wait child=%d sig=%d", installer, WTERMSIG(status));
+            else
+                launcher_event("installer.wait child=%d", installer);
             // Installation.xpc and the VMM inherit this private group.
             kill(-installer, SIGKILL);
             installer = 0;
@@ -230,10 +259,12 @@ static int run_session(int dir, const char *tool, char **args)
             break;
         }
         if (done < 0 && errno != EINTR) {
-            error = errno;
+            error = report_failure("installer.wait", errno);
             break;
         }
         error = check_control(control, 100, false);
+        if (error && error != ECANCELED)
+            report_failure(error == EPIPE ? "mux.live" : "control", error);
     }
     terminate_child(installer, true);
     close(control);
@@ -253,20 +284,24 @@ int supervise_restore(const char *tool, char **args)
     if (!error)
         error = VZChildPath(path, sizeof(path), "VZ_RUN_ROOT", VZ_MUX_SOCKET);
     if (error)
-        return error;
+        return report_failure("supervisor.paths", error);
     if (fcntl(STDIN_FILENO, F_SETFD, FD_CLOEXEC) < 0)
-        return errno;
+        return report_failure("control", errno);
     int dir = open(getenv("VZ_RUN_ROOT"), O_DIRECTORY | O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     if (dir < 0)
-        return errno;
+        return report_failure("supervisor.directory", errno);
     struct stat st;
     if (fstat(dir, &st) || (st.st_mode & 0077))
-        error = EACCES;
+        error = report_failure("supervisor.directory", EACCES);
     else if (flock(dir, LOCK_EX | LOCK_NB))
-        error = errno;
-    else if (!(error = clear_sockets(dir))) {
+        error = report_failure("supervisor.lock", errno);
+    else if ((error = clear_sockets(dir)) != 0)
+        report_failure("supervisor.sockets", error);
+    else {
         error = run_session(dir, tool, args);
         int cleanup = clear_sockets(dir);
+        if (cleanup)
+            report_failure("supervisor.cleanup", cleanup);
         if (!error)
             error = cleanup;
     }

@@ -3459,6 +3459,53 @@ static NSString *VZInstallationConsoleText(NSString *installLogPath)
     return console.length ? console : VZL(@"Waiting for installation output…");
 }
 
+static int gLauncherLogFD = -1;
+
+static void VZHostLauncherEvent(NSString *attemptID, const char *format, ...)
+    __attribute__((format(printf, 2, 3)));
+
+static void VZHostLauncherEvent(NSString *attemptID, const char *format, ...)
+{
+    int saved = errno;
+    va_list args;
+    va_start(args, format);
+    VZWriteLauncherEvent(gLauncherLogFD, attemptID.UTF8String, format, args);
+    va_end(args);
+    errno = saved;
+}
+
+// Inspect only complete protocol lines before the host appends any fallback.
+// Keep the first failure category even if the supervisor adds a generic error.
+// No paths or free-form error text enter the launcher trace.
+static const char *VZLauncherPriorResult(NSString *log, const char **firstFailure)
+{
+    *firstFailure = "";
+    if (!log || (log.length && ![log hasSuffix:@"\n"]))
+        return "unreadable";
+    __block BOOL success = NO;
+    __block const char *failure = NULL;
+    [log enumerateLinesUsingBlock:^(NSString *line, BOOL *stop) {
+        if ([line hasPrefix:@"INSTALL_SUCCEEDED\tbundle="] &&
+            line.length > [@"INSTALL_SUCCEEDED\tbundle=" length])
+            success = YES;
+        if (!failure && [line hasPrefix:@"INSTALL_FAILED\t"]) {
+            if ([line hasPrefix:@"INSTALL_FAILED\tstage="])
+                failure = " stage=installer";
+            else if ([line isEqualToString:@"INSTALL_FAILED\tmissing bundled MobileDevice USBMux route"])
+                failure = " stage=route";
+            else if ([line hasPrefix:@"INSTALL_FAILED\tinstaller: "])
+                failure = " stage=supervisor";
+            else
+                failure = " stage=other";
+        }
+        if (success && failure)
+            *stop = YES;
+    }];
+    if (failure)
+        *firstFailure = failure;
+    return success ? (failure ? "both" : "success") : (failure ? "failure" : "none");
+}
+
 static void VZWriteInstallationAttempt(NSString *attemptPath, NSString *state,
                                        NSDictionary *details)
 {
@@ -3703,8 +3750,8 @@ static void VZWriteInstallationAttempt(NSString *attemptPath, NSString *state,
     url = persistentURL;
     NSString *bundlePath = [VZVMLibraryPath() stringByAppendingPathComponent:
         [name stringByAppendingPathExtension:@"bundle"]];
-    NSString *attempt = [NSString stringWithFormat:@"%@-%@", name,
-        NSUUID.UUID.UUIDString];
+    NSString *attemptID = NSUUID.UUID.UUIDString;
+    NSString *attempt = [NSString stringWithFormat:@"%@-%@", name, attemptID];
     NSString *attemptPath = [VZInstallationsPath() stringByAppendingPathComponent:
         [attempt stringByAppendingPathExtension:@"installation"]];
     NSString *stagingPath = [attemptPath stringByAppendingPathComponent:@"Staging.bundle.installing"];
@@ -3744,10 +3791,13 @@ static void VZWriteInstallationAttempt(NSString *attemptPath, NSString *state,
         (char *)storage.UTF8String,
         NULL,
     };
+    VZHostLauncherEvent(attemptID, "begin sink=%s",
+        gLauncherLogFD == STDERR_FILENO ? "ok" : "unknown");
     NSError *attemptError = nil;
     if (![NSFileManager.defaultManager createDirectoryAtPath:attemptPath
             withIntermediateDirectories:YES attributes:nil error:&attemptError] ||
         ![@"" writeToFile:logPath atomically:YES encoding:NSUTF8StringEncoding error:&attemptError]) {
+        VZHostLauncherEvent(attemptID, "start.fail stage=attempt err=%ld", (long)attemptError.code);
         VZPresentFailureReport(self, VZL(@"Could Not Start Installer"),
             attemptError.localizedDescription, attemptError.debugDescription,
             VZFailureSupportOptionNone);
@@ -3760,16 +3810,23 @@ static void VZWriteInstallationAttempt(NSString *attemptPath, NSString *state,
     pid_t process = 0;
     // EOF on stdin tells the launcher to cancel only its own child.
     int control[2] = {-1, -1};
+    const char *startStage = "pipe";
     int result = pipe(control) == 0 ? 0 : errno;
-    if (!result && fcntl(control[1], F_SETFD, FD_CLOEXEC) < 0)
+    if (!result && fcntl(control[1], F_SETFD, FD_CLOEXEC) < 0) {
         result = errno;
+        startStage = "fcntl";
+    }
+    if (!result)
+        startStage = "actions";
     posix_spawn_file_actions_t actions;
     if (!result && !(result = posix_spawn_file_actions_init(&actions))) {
         result = posix_spawn_file_actions_adddup2(&actions, control[0], STDIN_FILENO);
         if (!result && control[0] != STDIN_FILENO)
             result = posix_spawn_file_actions_addclose(&actions, control[0]);
-        if (!result)
+        if (!result) {
+            startStage = "spawn";
             result = VZSpawnBundledProcess(&process, VZInstallLauncher, &actions, arguments);
+        }
         posix_spawn_file_actions_destroy(&actions);
     }
     if (control[0] >= 0)
@@ -3777,6 +3834,7 @@ static void VZWriteInstallationAttempt(NSString *attemptPath, NSString *state,
     if (result && control[1] >= 0)
         close(control[1]);
     if (result != 0) {
+        VZHostLauncherEvent(attemptID, "start.fail stage=%s err=%d", startStage, result);
         VZWriteInstallationAttempt(attemptPath, @"failed", @{
             @"Failure": [NSString stringWithFormat:@"Could not start installer: %s", strerror(result)]
         });
@@ -3790,23 +3848,35 @@ static void VZWriteInstallationAttempt(NSString *attemptPath, NSString *state,
             VZFailureSupportOptionNone);
         return;
     }
-    printf("[VirtualMac] installation launcher pid=%d ipsw=%s bundle=%s\n",
-           process, url.path.UTF8String, bundlePath.UTF8String);
+    VZHostLauncherEvent(attemptID, "spawn.ok p=%d", process);
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         int status = 0;
         pid_t changed;
         do {
             changed = waitpid(process, &status, 0);
         } while (changed < 0 && errno == EINTR);
+        int waitError = changed < 0 ? errno : 0;
         int exitCode = changed == process && WIFEXITED(status)
             ? WEXITSTATUS(status) : -1;
         int signalCode = changed == process && WIFSIGNALED(status)
             ? WTERMSIG(status) : 0;
-        printf("[VirtualMac] installation launcher exited pid=%d status=%d "
-               "signal=%d wait=%d\n", process,
-               exitCode, signalCode, changed);
         NSString *existing = [NSString stringWithContentsOfFile:logPath
-            encoding:NSUTF8StringEncoding error:nil] ?: @"";
+            encoding:NSUTF8StringEncoding error:nil];
+        const char *firstFailure;
+        const char *prior = VZLauncherPriorResult(existing, &firstFailure);
+        if (changed != process)
+            VZHostLauncherEvent(attemptID, "wait p=%d wait=%d err=%d prior=%s%s",
+                process, changed, waitError, prior, firstFailure);
+        else if (WIFSIGNALED(status))
+            VZHostLauncherEvent(attemptID, "wait p=%d wait=%d sig=%d prior=%s%s",
+                process, changed, signalCode, prior, firstFailure);
+        else if (WIFEXITED(status))
+            VZHostLauncherEvent(attemptID, "wait p=%d wait=%d exit=%d prior=%s%s",
+                process, changed, exitCode, prior, firstFailure);
+        else
+            VZHostLauncherEvent(attemptID, "wait p=%d wait=%d prior=%s%s",
+                process, changed, prior, firstFailure);
+        existing = existing ?: @"";
         if (exitCode != 0 || signalCode != 0 || changed != process ||
             ![existing containsString:@"INSTALL_SUCCEEDED"]) {
             NSString *failure = [NSString stringWithFormat:
@@ -3830,6 +3900,7 @@ static void VZWriteInstallationAttempt(NSString *attemptPath, NSString *state,
                 self.installationCancelling = NO;
                 return;
             }
+            VZHostLauncherEvent(attemptID, "cancel.cleanup p=%d", process);
             [self.installationTimer invalidate];
             self.installationTimer = nil;
             UIApplication.sharedApplication.idleTimerDisabled = NO;
@@ -3881,6 +3952,7 @@ static void VZWriteInstallationAttempt(NSString *attemptPath, NSString *state,
                 return;
             self.installationCancelling = YES;
             self.installationController.cancellationHandler = nil;
+            VZHostLauncherEvent(attemptID, "cancel.request p=%d", process);
             close(self.installationControl);
             self.installationControl = -1;
         }]];
@@ -3916,6 +3988,7 @@ static void VZWriteInstallationAttempt(NSString *attemptPath, NSString *state,
                              self.installationBundlePath, &writeError);
             VZWriteInstallationAttempt(self.installationAttemptPath, @"complete",
                 @{@"CompletedAt": NSDate.date});
+            VZHostLauncherEvent(attemptID, "complete p=%d", process);
             if ([VZAppSettings.sharedSettings boolForKey:VZAutoDeleteRestoreImageKey])
                 VZRemovePaths(@[self.installationRestoreImagePath]);
             NSString *installedPath = [[self.installationBundlePath copy] autorelease];
@@ -5661,8 +5734,10 @@ static void disconnectExternalDisplay(void) {
     BOOL bypassAutoBoot = [shortcut.type isEqualToString:@"com.mac.virtual.show-library"];
     FILE *appLog = VZOpenLog("VirtualMac.log", 0);
     if (appLog) {
-        dup2(fileno(appLog), STDOUT_FILENO);
-        dup2(fileno(appLog), STDERR_FILENO);
+        if (dup2(fileno(appLog), STDOUT_FILENO) >= 0)
+            gLauncherLogFD = STDOUT_FILENO;
+        if (dup2(fileno(appLog), STDERR_FILENO) >= 0)
+            gLauncherLogFD = STDERR_FILENO;
         fclose(appLog);
     }
     setvbuf(stdout, NULL, _IONBF, 0);

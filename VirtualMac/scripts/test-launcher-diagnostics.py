@@ -1,0 +1,434 @@
+#!/usr/bin/env python3
+"""Offline source and synthetic trace checks. Does not run the app or need a device archive."""
+from pathlib import Path
+import re
+import unittest
+
+VZ = Path(__file__).resolve().parents[1] / "vz"
+APP = (VZ / "host/VirtualMacApp.m").read_text(encoding="utf8")
+ENV = (VZ / "host/VZRuntimeEnvironment.h").read_text(encoding="utf8")
+LAUNCHER = (VZ / "install/install_launcher.c").read_text(encoding="utf8")
+SUPERVISOR = (VZ / "install/restore_supervisor.c").read_text(encoding="utf8")
+INSTALLER = (VZ / "install/install_macos.m").read_text(encoding="utf8")
+DIAGNOSTICS = (VZ / "host/VZDiagnostics.m").read_text(encoding="utf8")
+CHECKS = "root documents storage args paths attempt files redirect env tool".split()
+LIMIT = 8 << 20
+
+
+def ordered(body, *parts):
+    offset = 0
+    for part in parts:
+        start = body.find(part, offset)
+        if start < 0:
+            raise AssertionError(f"missing or out of order: {part}")
+        offset = start + len(part)
+
+
+def check_sources(app, env, launcher, supervisor):
+    # Trace failures must never enter the control pipe or reach installer stdout.
+    writer = env.split("static inline void VZWriteLauncherEvent(", 1)[1].split("\n}", 1)[0]
+    ordered(writer, "if (fd < 0)", "int saved = errno", "char line[256]",
+            '"LCH1 a=%s ev="', '"LCH1 p=%d ev="', "vsnprintf(",
+            "(size_t)length < remaining", r"= '\n'", "write(fd,", "errno = saved")
+    if writer.count("write(") != 1:
+        raise AssertionError("expected a single bounded append")
+    ordered(app, 'VZOpenLog("VirtualMac.log", 0)', "dup2(fileno(appLog), STDERR_FILENO)",
+            "gLauncherLogFD = STDERR_FILENO")
+    ordered(app, "VZLauncherPriorResult(NSString *log", 'if (!log ||', "enumerateLinesUsingBlock:",
+            r'hasPrefix:@"INSTALL_SUCCEEDED\tbundle="', r'!failure && [line hasPrefix:@"INSTALL_FAILED\t"',
+            '" stage=installer"', '" stage=route"', '" stage=supervisor"')
+    flow = app.split("NSString *attemptID = NSUUID.UUID.UUIDString;", 1)[1].split(
+        "- (void)viewDidLayoutSubviews", 1)[0]
+    ordered(flow, "name, attemptID", '"begin sink=', "createDirectoryAtPath:attemptPath",
+            '"start.fail stage=attempt', 'startStage = "pipe"', "pipe(control)", "FD_CLOEXEC",
+            'startStage = "fcntl"', 'startStage = "actions"', "control[0], STDIN_FILENO",
+            'startStage = "spawn"', "VZSpawnBundledProcess(&process, VZInstallLauncher, &actions, arguments)",
+            '"start.fail stage=%s err=%d"', "return;", '"spawn.ok p=%d"', "waitpid(process,",
+            "changed < 0 && errno == EINTR", "changed < 0 ? errno", "changed == process && WIFEXITED",
+            "changed == process && WIFSIGNALED", "stringWithContentsOfFile:logPath",
+            "VZLauncherPriorResult(existing,", "if (changed != process)", 'wait=%d err=%d',
+            "else if (WIFSIGNALED(status))", "wait=%d sig=%d", "else if (WIFEXITED(status))",
+            "wait=%d exit=%d", 'existing = existing ?: @""', r'INSTALL_FAILED\tlauncher exited',
+            'if (![existing containsString:@"INSTALL_FAILED"])', 'fopen(logPath.fileSystemRepresentation, "a")',
+            'if (!self.installationCancelling || [existing containsString:@"INSTALL_SUCCEEDED"])',
+            '"cancel.cleanup p=%d"', "[self.installationTimer invalidate]", "VZRemovePaths(@[attemptPath])")
+    ordered(flow, "self.installationCancelling = YES", '"cancel.request p=%d"', "close(self.installationControl)",
+            "self.installationCancelling || (self.installationProcess && finished)", '@"complete"',
+            '"complete p=%d"', 'rangeOfString:@"INSTALL_FAILED"', "NSBackwardsSearch",
+            '@"Failure": tail', "moveItemAtPath:self.installationStagingPath")
+    ordered(launcher, "static int traceFD = -1", "VZWriteLauncherEvent(traceFD, NULL,",
+            "flags & O_APPEND", "S_ISREG(info.st_mode)", "info.st_nlink == 1", "traceFD = STDERR_FILENO",
+            'launcher_event("entry")', "F_DUPFD, 3", "F_SETFD, FD_CLOEXEC", "close(copy)",
+            "copy = -1", '"trace.degraded"', "traceFD = copy", 'check.fail stage=%s rc=2', "return 2;")
+    main = launcher.split("int main(", 1)[1]
+    ordered(main, '"--delete-artifact"', "if (!deleting)", "begin_trace();", "geteuid() != 0 || getegid() != 0",
+            '"identity.fail rc=1"', "return 1;", '"identity.ok"', 'getenv("VZ_STORAGE_ROOT")',
+            "if (deleting)", "argc != 8", "VZ_RESTORE_MEMORY_BYTES", "AT_SYMLINK_NOFOLLOW",
+            "O_APPEND | O_NOFOLLOW", "info.st_nlink != 1", "preserve_trace();",
+            "dup2(log, STDOUT_FILENO)", "dup2(log, STDERR_FILENO)", 'check_failure("redirect", errno)',
+            "setlinebuf(stderr)", '"log.ready"', 'setenv("VZ_DEBUG_LOGGING"', '"supervise.begin"',
+            "supervise_restore(tool, args)", '"supervise.end rc=%d err=%d"', "close(traceFD)",
+            r"INSTALL_FAILED\tinstaller: %s", "return error ? 1 : 0;")
+    if list(dict.fromkeys(re.findall(r'return check_failure\("([a-z]+)"', main))) != CHECKS:
+        raise AssertionError("incomplete preflight diagnostics")
+    ordered(supervisor, "stopping || fds[0].revents", "POLLIN | POLLHUP", "POLLERR | POLLNVAL",
+            'stopping ? "signal"', 'input ? "stdin" : "control"',
+            '"stop stage=%s err=ECANCELED"', "return ECANCELED;", "static int wait_ready(",
+            "5000000000ULL", '"mux.ready"', '"mux.socket"', "probe_mux(control, deadline)",
+            '"mux.probe"', '"mux.ready", ETIMEDOUT', "static int run_session(", "check_control(-1",
+            "start_mux(", '"mux.start"', 'unsetenv("VZ_PAIR_ROOT")', '"mux.start child=%d"', "wait_ready(",
+            "INSTALL_USBMUX_READY", '"mux.ready child=%d"', "start_installer(", '"installer.spawn"',
+            "INSTALL_LAUNCHED", '"installer.start child=%d"', "waitpid(installer,",
+            "WIFEXITED(status)", '"installer.wait child=%d exit=%d"', "WIFSIGNALED(status)",
+            '"installer.wait child=%d sig=%d"', "kill(-installer, SIGKILL)", "error = EIO",
+            "check_control(control, 100, false)", '"mux.live"', "terminate_child(installer, true)",
+            "close(control)", "terminate_child(mux, false)", "INSTALL_RESTORE_STOPPED",
+            "LOCK_EX | LOCK_NB", "clear_sockets(dir)", "run_session(dir, tool, args)",
+            "int cleanup = clear_sockets(dir)", '"supervisor.cleanup"', "if (!error)", "error = cleanup")
+    for call in re.findall(r'(?:VZHostLauncherEvent|launcher_event)\(([^;]+)\);', flow + launcher + supervisor):
+        if re.search(r'argv|[Pp]ath|strerror|[Uu][Rr][Ll]\.|getenv|[Bb][Uu][Ii][Dd]|INSTALL_|[Pp]air|\.description', call):
+            raise AssertionError(f"unexpected trace argument: {call}")
+
+
+class SourceTests(unittest.TestCase):
+    def test_current(self):
+        check_sources(APP, ENV, LAUNCHER, SUPERVISOR)
+        ordered(DIAGNOSTICS, "8ULL << 20", "size - limit", "!data.length", '@"VirtualMac.log"')
+        ordered(INSTALLER, r"INSTALL_FAILED\tstage=", "moveItemAtPath:gStagingBundlePath",
+                r"INSTALL_SUCCEEDED\tbundle=", "exit(0)", "missing bundled MobileDevice USBMux route")
+
+    def test_mutations(self):
+        for i, token in [(0, 'if (![existing containsString:@"INSTALL_FAILED"])'),
+                         (0, 'changed == process && WIFSIGNALED'), (0, '"cancel.request p=%d"'),
+                         (0, '@"Failure": tail'), (1, "errno = saved"), (2, "info.st_nlink != 1"),
+                         (2, "dup2(log, STDERR_FILENO)"), (2, "F_SETFD, FD_CLOEXEC"),
+                         (3, "terminate_child(installer, true)"), (3, 'unsetenv("VZ_PAIR_ROOT")'),
+                         (3, 'if (!error)\n            error = cleanup;')]:
+            with self.subTest(token=token):
+                bad = [APP, ENV, LAUNCHER, SUPERVISOR]
+                self.assertIn(token, bad[i])
+                bad[i] = bad[i].replace(token, "")
+                with self.assertRaises(AssertionError):
+                    check_sources(*bad)
+
+
+# Independent reference decoder for synthetic acceptance cases. Each event has
+# exactly one owner. Match child records inside the host's attempt window, even
+# when the child writes entry before the host reports spawn success.
+HOST_EVENTS = {"begin", "spawn.ok", "start.fail", "wait", "cancel.request", "cancel.cleanup", "complete"}
+CHILD_EVENTS = {"entry", "identity.ok", "identity.fail", "check.fail", "log.ready", "supervise.begin",
+                "mux.start", "mux.ready", "installer.start", "installer.wait", "stop", "fail",
+                "supervise.end", "trace.degraded"}
+
+
+def classify(lines, attempt="A"):
+    host, children, damaged = {}, [], []
+    for i, line in enumerate(lines):
+        if not line.startswith("LCH1 "):
+            continue
+        pairs = line.split()[1:]
+        if not all(re.fullmatch(r"[a-z]+=[a-zA-Z0-9_.-]+", pair) for pair in pairs):
+            damaged.append(i)
+            continue
+        row = dict(pair.split("=") for pair in pairs)
+        event = row.get("ev")
+        if (len(row) != len(pairs) or event not in (HOST_EVENTS if "a" in row else CHILD_EVENTS)
+                or (event in {"start.fail", "check.fail", "fail", "stop"} and "stage" not in row)
+                or (event not in {"start.fail", "begin"} and not re.fullmatch(r"[1-9]\d*", row.get("p", "")))):
+            damaged.append(i)
+            continue
+        row["index"] = i
+        if "a" not in row:
+            children.append(row)
+        elif row["a"] == attempt:
+            if event in host:
+                return "conflict"
+            host[event] = row
+
+    begin, spawn, wait = (host.get(key) for key in ("begin", "spawn.ok", "wait"))
+    if "start.fail" in host:
+        return "conflict" if spawn or wait else "start." + host["start.fail"]["stage"]
+    if not wait:
+        return "incomplete"
+    pid, end = wait["p"], wait["index"]
+    if spawn and (spawn["p"] != pid or spawn["index"] >= end):
+        return "conflict"
+    if begin and begin["index"] >= (spawn or wait)["index"]:
+        return "conflict"
+    if wait.get("wait") != pid:
+        return "wait.error"
+    start = (begin or spawn or wait)["index"]
+    rows = [row for row in children if row["p"] == pid and start < row["index"] < end]
+    if "sig" in wait:
+        if "exit" in wait:
+            return "conflict"
+        where = "unknown"
+        if any(row["ev"] == "entry" for row in rows):
+            where = "entry"
+        elif rows:
+            where = "later"
+        elif begin and spawn and begin.get("sink") == "ok" and not any(start < i < end for i in damaged):
+            where = "no-record"
+        return f"signal.{wait['sig']}.{where}"
+
+    rc, prior = wait.get("exit"), wait.get("prior")
+    if rc is None:
+        return "wait.other"
+
+    def position(event):
+        row = host.get(event)
+        return row["index"] if row and row["p"] == pid else -1
+
+    request, cleanup, done = map(position, ("cancel.request", "cancel.cleanup", "complete"))
+    if done >= 0 and (done <= end or cleanup >= 0 or rc != "0" or prior not in ("success", "unreadable")):
+        return "conflict"
+    if prior == "both" or (prior == "failure" and rc == "0"):
+        return "conflict"
+    if prior == "success":
+        if rc != "0" or cleanup >= 0 or any(
+                row["ev"] in ("stop", "fail", "identity.fail", "check.fail") or
+                (row["ev"] == "installer.wait" and row.get("exit") != "0") for row in rows):
+            return "conflict"
+        return "success" if done >= 0 else "pending"
+    for row in rows:
+        event = row["ev"]
+        if event == "identity.fail" and rc == "1":
+            return "identity"
+        if event == "check.fail" and rc == "2":
+            return "check." + row["stage"]
+        if event == "stop":
+            if (row["stage"] == "stdin" and rc == "1" and row.get("err") == "ECANCELED"
+                    and start < request < row["index"] < end < cleanup):
+                return "user.cancel"
+            return "stop." + row["stage"]
+        if event == "fail":
+            return row["stage"]
+        if event == "installer.wait" and row.get("exit") != "0":
+            return "installer.signal" if "sig" in row else "installer.exit." + row.get("exit", "unknown")
+    if request >= 0 and cleanup >= 0:
+        return "host.cancel.unconfirmed"
+    if rc == "0" and prior == "none":
+        return "missing.result"
+    return f"exit.{rc}.unknown"
+
+
+def prior_result(data):
+    if data is None or (data and not data.endswith(b"\n")):
+        return "unreadable", None
+    try:
+        rows = data.decode("utf8").splitlines()
+    except UnicodeDecodeError:
+        return "unreadable", None
+    good = any(re.match(r"INSTALL_SUCCEEDED\tbundle=.+", row) for row in rows)
+    first = next((row.split("\t", 1)[1] for row in rows if row.startswith("INSTALL_FAILED\t")), None)
+    kind = None
+    if first is not None:
+        if first.startswith("stage="):
+            kind = "installer"
+        elif first == "missing bundled MobileDevice USBMux route":
+            kind = "route"
+        elif first.startswith("installer: "):
+            kind = "supervisor"
+        else:
+            kind = "other"
+    return ("both" if good and kind else "success" if good else "failure" if kind else "none"), kind
+
+
+def pack(*lines):
+    return b"".join(line.encode("ascii") + b"\n" for line in lines)
+
+
+def read_event(data):
+    body = data[-LIMIT:]
+    if len(body) == LIMIT:
+        body = body.partition(b"\n")[2]  # possibly partial first line
+    return classify([line.decode("ascii", errors="replace") for line in body.split(b"\n")[:-1]])
+
+
+
+def host(event, fields=""):
+    return f"LCH1 a=A ev={event} {fields}".rstrip()
+
+
+def child(event, fields=""):
+    return f"LCH1 p=77 ev={event} {fields}".rstrip()
+
+
+def wait(rc=1, prior="none", sig=None):
+    status = f"exit={rc}" if sig is None else f"sig={sig}"
+    return host("wait", f"p=77 wait=77 prior={prior} {status}")
+
+
+begin = host("begin", "sink=ok")
+spawn = host("spawn.ok", "p=77")
+entry = child("entry")
+ok = [entry, child("identity.ok"), child("log.ready"), child("supervise.begin")]
+ready = ok + [child("mux.start", "child=78"), child("mux.ready", "child=78"),
+              child("installer.start", "child=79")]
+cancel = host("cancel.request", "p=77")
+cleanup = host("cancel.cleanup", "p=77")
+complete = host("complete", "p=77")
+stop = child("stop", "stage=stdin err=ECANCELED")
+early = child("fail", "stage=mux.probe err=71")
+
+
+def trial(events=(), result=None, after=()):
+    return [begin, spawn, *events, result or wait(), *after]
+
+
+def cases():
+    for s in ('attempt', 'pipe', 'fcntl', 'actions', 'spawn'):
+        yield ('start.' + s, [begin, host('start.fail', 'stage=' + s + ' err=13')])
+    yield ('signal.9.no-record', trial([], wait(sig=9)))
+    yield ('signal.9.entry', [begin, entry, spawn, wait(sig=9)])
+    yield ('signal.9.later', trial([child('identity.ok')], wait(sig=9)))
+    yield ('signal.9.unknown', [spawn, wait(sig=9)])
+    yield ('signal.9.unknown', [host('begin', 'sink=unknown'), spawn, wait(sig=9)])
+    yield ('signal.9.no-record', [entry, begin, spawn, 'LCH1 p=78 ev=entry', wait(sig=9)])
+    yield ('identity', trial([entry, child('identity.fail', 'rc=1')]))
+    for stage in CHECKS:
+        events = ok[:(3 if stage in ('env', 'tool') else 2)] + [child('check.fail', 'stage=' + stage + ' rc=2')]
+        yield ('check.' + stage, trial(events, wait(2)))
+    errors = [
+        ('supervisor.lock', 'EWOULDBLOCK'),
+        ('mux.start', 'ENOENT'),
+        ('mux.ready', 'ETIMEDOUT'),
+        ('mux.socket', 'EPERM'),
+        ('mux.probe', 'EPROTO'),
+        ('mux.live', 'EPIPE'),
+        ('installer.spawn', 'ENOENT'), ('supervisor.cleanup', 'EIO')]
+    for stage, err in errors:
+        session = ready if stage == 'mux.live' else ok
+        yield (stage, trial(session + [child('fail', f'stage={stage} err={err}')], wait(1, 'failure')))
+    yield ('installer.exit.2', trial(ready + [child('installer.wait', 'child=79 exit=2')], wait(1, 'failure')))
+    yield ('installer.signal', trial(ready + [child('installer.wait', 'child=79 sig=9')], wait(1, 'failure')))
+    yield ('success', trial(ready + [child('installer.wait', 'child=79 exit=0')], wait(0, 'success'), [complete]))
+    yield ('user.cancel', trial(ok + [cancel, child('stop', 'stage=stdin err=ECANCELED')], wait(1, 'failure'), [cleanup]))
+    yield ('stop.stdin', trial(ok + [child('stop', 'stage=stdin err=ECANCELED')]))
+    yield ('stop.signal', trial(ready + [child('stop', 'stage=signal err=ECANCELED')]))
+    yield ('success', trial(ready + [cancel, child('installer.wait', 'child=79 exit=0')], wait(0, 'success'), [complete]))
+    later = child('fail', 'stage=supervisor.cleanup err=1')
+    yield ('mux.probe', trial(ok + [early, cancel, later], wait(1, 'failure'), [cleanup]))
+    yield ('host.cancel.unconfirmed', trial([cancel], wait(), [cleanup]))
+    yield ('missing.result', trial(ready, wait(0)))
+    yield ('conflict', trial(ready, wait(1, 'success'), [complete]))
+    yield ('conflict', trial(ready, wait(0, 'both'), [complete]))
+    yield ('wait.error', trial(ok, host('wait', 'p=77 wait=-1 err=ECHILD')))
+    yield ('exit.1.unknown', trial())
+    yield ('exit.2.unknown', trial([], wait(2)))
+    yield ('incomplete', [begin, spawn, entry])
+    yield ('incomplete', [])
+
+
+def edge_cases():
+    yield ('cancel-request-after-wait', 'stop.stdin', trial(ok + [stop], wait(1, 'failure'), [cancel, cleanup]))
+    yield ('cancel-request-after-stop', 'stop.stdin', trial(ok + [stop, cancel], wait(1, 'failure'), [cleanup]))
+    yield ('begin-lost-entry-after-spawn', 'signal.9.entry', [spawn, entry, wait(sig=9)])
+    yield ('begin-spawn-lost-with-wait', 'signal.9.unknown', [wait(sig=9)])
+    yield ('truncated-event', 'signal.9.unknown', trial(['LCH1 p=77 ev=ent'], wait(sig=9)))
+    yield ('partial-detached', 'signal.9.unknown', trial(['LCH1 p=77 ev'], wait(sig=9)))
+    yield ('dual-status', 'conflict', trial(ok, wait(1) + ' sig=9'))
+    yield ('success-before-finalize', 'pending', trial(ready, wait(0, 'success')))
+    yield ('prior-mux-failure', 'conflict', trial(ok + [early], wait(0, 'success'), [complete]))
+    previous = [line.replace('a=A', 'a=B') for line in trial([entry])]
+    yield ('different-attempt-same-pid', 'signal.9.no-record', previous + trial([], wait(sig=9)))
+    yield ('different-pid-cancel', 'stop.stdin', trial(ok + [cancel.replace('77', '78'), stop], wait(1, 'failure'), [cleanup]))
+    yield ('complete-without-marker', 'conflict', trial(ready, wait(0, 'none'), [complete]))
+    yield ('actual-cancel', 'user.cancel', trial(ok + [cancel, stop], wait(1, 'failure'), [cleanup]))
+    yield ('success-with-late-request', 'success', trial(ready, wait(0, 'success'), [cancel, complete]))
+    yield ('both-markers', 'conflict', trial(ready, wait(0, 'both'), [complete]))
+    yield ('mux-failure-before-cancel', 'mux.probe', trial(ok + [early, cancel], wait(1, 'failure'), [cleanup]))
+    yield ('exit-cleanup-coexist', 'conflict', trial(ready + [cancel], wait(0, 'success'), [cleanup, complete]))
+    yield ('missing-mux-stage', 'exit.1.unknown', trial(ok + [child('fail')], wait(1, 'failure')))
+
+
+def wire_cases():
+    pad = b'X' * LIMIT + b'\n'
+    e = wait(sig=9)
+    return [
+        (pack(begin, spawn, entry) + pad + pack(e), 'signal.9.unknown'),
+        (pack(begin) + pad + pack(spawn, entry, e), 'signal.9.entry'),
+        (pad + pack(begin, spawn, e), 'signal.9.no-record'),
+        (pad + pack(begin, entry, spawn, e), 'signal.9.entry'),
+        (pack(begin, spawn, entry, e)[:-1], 'incomplete'),
+        (pack(begin, spawn) + b'LCH1 p=77 ev=\xff\n' + pack(e), 'signal.9.unknown'),
+        (pack(begin, spawn) + b'unrelated \xc3\n' + pack(entry, e), 'signal.9.entry'),
+        (pack(begin, spawn, entry, wait(1, 'failure')) + pack(begin.replace('A', 'B'), spawn.replace('A', 'B'), e.replace('A', 'B')), 'exit.1.unknown'),
+        (pack(begin, spawn, cancel, stop, wait(1, 'failure'), cleanup), 'user.cancel'),
+        (pack(begin, spawn, stop, wait(1, 'failure'), cancel, cleanup), 'stop.stdin'),
+        (pack(begin, spawn, wait(0, 'success'), complete), 'success'),
+        (pack(begin, spawn, wait(0, 'both'), complete), 'conflict')]
+
+
+def marker_cases():
+    good = 'INSTALL_SUCCEEDED\tbundle=demo.bundle'
+    fail = 'INSTALL_FAILED\tstage=install\terror=example'
+    mux = 'INSTALL_FAILED\tmissing bundled MobileDevice USBMux route'
+    wrap = 'INSTALL_FAILED\tinstaller: Input/output error'
+    return [
+        (None, ('unreadable', None)), (b'', ('none', None)), (b'\xff\n', ('unreadable', None)),
+        (pack(good)[:-1], ('unreadable', None)), (pack(good), ('success', None)),
+        (pack(fail, wrap), ('failure', 'installer')), (pack(mux, wrap), ('failure', 'route')),
+        (pack(wrap), ('failure', 'supervisor')), (pack(fail, good), ('both', 'installer')),
+        (pack('RESTORE_LOAD_BEGIN\tINSTALL_SUCCEEDED.ipsw'), ('none', None)),
+        (pack('INSTALL_SUCCEEDED\tbundle=INSTALL_FAILED.bundle'), ('success', None)),
+        (pack('INSTALL_FAILED\tstage=install\terror=INSTALL_SUCCEEDED'), ('failure', 'installer')),
+        (pack('INSTALL_SUCCEEDED\tbundle='), ('none', None)), (pack('INSTALL_SUCCEEDED_X'), ('none', None))]
+
+
+class TraceTests(unittest.TestCase):
+    def test_outcomes(self):
+        for expected, lines in cases():
+            with self.subTest(expected=expected, last=lines[-1:] or None):
+                self.assertEqual(classify(lines), expected)
+
+    def test_edges(self):
+        for name, expected, lines in edge_cases():
+            with self.subTest(name=name):
+                self.assertEqual(classify(lines), expected)
+
+    def test_export(self):
+        for i, (data, expected) in enumerate(wire_cases()):
+            with self.subTest(case=i):
+                self.assertEqual(read_event(data), expected)
+
+    def test_prior(self):
+        for data, expected in marker_cases():
+            with self.subTest(data=data):
+                self.assertEqual(prior_result(data), expected)
+
+    def test_degraded_trace(self):
+        for stage in ("control", "signal"):
+            lines = trial(ok + [cancel, child("stop", f"stage={stage} err=ECANCELED")],
+                          wait(1, "failure"), [cleanup])
+            self.assertEqual(classify(lines), "stop." + stage)
+        self.assertEqual(classify(trial([entry, child("trace.degraded")], wait(1))), "exit.1.unknown")
+        self.assertEqual(classify(trial([entry], wait(0, "unreadable"))), "exit.0.unknown")
+
+    def test_producer_formats(self):
+        # Render the actual C format strings, including their optional suffix.
+        def render(source, function, prefix, *args):
+            formats = re.findall(function + r'\((?:attemptID, )?"([^"]+)"', source)
+            spec, = [fmt for fmt in formats if fmt.startswith(prefix)]
+            return spec % args
+
+        def app(prefix, *args):
+            return "LCH1 a=A ev=" + render(APP, "VZHostLauncherEvent", prefix, *args)
+
+        def event(source, prefix, *args):
+            return "LCH1 p=77 ev=" + render(source, "launcher_event", prefix, *args)
+
+        start = [app("begin", "ok"), event(LAUNCHER, "entry"), app("spawn.ok", 77)]
+        result = app("wait p=%d wait=%d exit=", 77, 77, 1, "failure", " stage=supervisor")
+        self.assertEqual(classify([*start, event(SUPERVISOR, "fail", "mux.probe", 71), result]),
+                         "mux.probe")
+        self.assertEqual(classify([*start, event(SUPERVISOR, "installer.wait child=%d exit=", 79, 2),
+                                   result]), "installer.exit.2")
+        self.assertEqual(classify([*start, app("cancel.request", 77), event(SUPERVISOR, "stop", "stdin"),
+                                   result, app("cancel.cleanup", 77)]), "user.cancel")
+        self.assertEqual(classify([*start, app("wait p=%d wait=%d sig=", 77, 77, 9, "none", "")]),
+                         "signal.9.entry")
+
+
+if __name__ == "__main__":
+    unittest.main()
