@@ -47,7 +47,7 @@ ORDER = (
     "Install/install-launcher",
     "VirtualMac",
 )
-KEY_COUNTS = (0,) * 21 + (27, 12, 2, 8, 2, 15)
+KEY_COUNTS = (0,) * 21 + (27, 12, 2, 8, 3, 15)
 
 
 def release_libraries():

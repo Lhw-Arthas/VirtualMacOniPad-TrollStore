@@ -65,6 +65,7 @@ def check_profiles(generator, objects, project, targets, copied):
     require(profile("app.entitlements") == base, "expected the nine typed app declarations")
     profiles = {exe: profile(path) for exe, path in paths.items()}
     helper = {unsandboxed: True, "com.apple.private.security.no-container": True}
+    launcher = {**helper, platform: True}
     vz = {"com.apple.security.virtualization": True, "com.apple.private.virtualization": True}
     graphics = {"com.apple.private.IOSurface.wiredSendRights": True,
                 "com.apple.security.exception.iokit-user-client-class": ["IOSurfaceRootUserClient"]}
@@ -74,8 +75,10 @@ def check_profiles(generator, objects, project, targets, copied):
             "invalid standalone UIKit profile")
     require(profiles[env["INSTALL_TOOL"]] == {**helper, **vz, **graphics, platform: True, persona: True},
             "install-macos hosts VZHostCompat and starts both XPC services")
-    for role in ("LAUNCHER", "MUX_TOOL"):
-        require(profiles[env[role]] == helper, f"unexpected permissions for {env[role]}")
+    require(profiles[env["LAUNCHER"]] == launcher,
+            f"unexpected permissions for {env['LAUNCHER']}")
+    require(profiles[env["MUX_TOOL"]] == helper,
+            f"unexpected permissions for {env['MUX_TOOL']}")
     common = {**helper, **vz, platform: True, "get-task-allow": True,
               "com.apple.usb.hostcontrollerinterface": True}
     for role, required in {
@@ -91,7 +94,7 @@ def check_profiles(generator, objects, project, targets, copied):
             "Installation.xpc should not have VMM permissions")
     install = read("scripts/build-ipad-installation.sh")
     for binary, variable, role in (("USBMUXD", "HELPER_ENTS", "MUX_TOOL"),
-                                   ("INSTALL_LAUNCHER", "HELPER_ENTS", "LAUNCHER"),
+                                   ("INSTALL_LAUNCHER", "LAUNCHER_ENTS", "LAUNCHER"),
                                    ("INSTALL_TOOL", "TOOL_ENTS", "INSTALL_TOOL")):
         path = paths[env[role]].removeprefix("VirtualMac/")
         pair = '"$%s" "$%s"' % (variable, binary)

@@ -18,7 +18,7 @@ PATCHES = "VirtualMac/vz/patches"
 # external payload, not from Xcode targets. Dylibs run in their caller.
 PROCESS_ENTITLEMENTS = {
     APP: HOST + "/VirtualMac-Standalone.entitlements",
-    "Install/install-launcher": INSTALL + "/restore-helper.entitlements",
+    "Install/install-launcher": INSTALL + "/restore-launcher.entitlements",
     "Install/install-usbmuxd": INSTALL + "/restore-helper.entitlements",
     "Install/install-macos": INSTALL + "/install-macos.entitlements",
     "payload/VirtualMachine.xpc/Contents/MacOS/com.apple.Virtualization.VirtualMachine":

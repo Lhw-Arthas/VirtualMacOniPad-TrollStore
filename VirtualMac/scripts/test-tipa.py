@@ -5,6 +5,7 @@ from pathlib import Path
 import runpy
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 
@@ -104,8 +105,49 @@ class WorkflowTests(unittest.TestCase):
 
 
 class SummaryTests(unittest.TestCase):
+    @staticmethod
+    def audit_report(launcher_keys=3):
+        items = []
+        for i in range(21):
+            items.append(dict(path=f"lib{i}.dylib", profile="-", expected_keys=[], actual_keys=[]))
+        for path, count in (("vmm", 27), ("installation", 12), ("Install/install-usbmuxd", 2),
+                            ("Install/install-macos", 8), ("Install/install-launcher", launcher_keys),
+                            ("VirtualMac", 15)):
+            keys = [f"key{n}" for n in range(count)]
+            items.append(dict(path=path, profile=path + ".entitlements",
+                              expected_keys=keys, actual_keys=keys.copy()))
+        return dict(action="audit", total=len(items), completed=len(items), items=items)
+
+    def audit_summary(self, report, outcome="success"):
+        with TemporaryDirectory() as directory:
+            logs = Path(directory)
+            if report is not None:
+                (logs / "entitlements.json").write_text(json.dumps(report), encoding="utf-8")
+            return SUMMARY["summarize"](logs, {"audit": outcome}, "1-1")
+
+    def test_summary_counts_each_audited_process(self):
+        for launcher_keys, total in ((2, 66), (3, 67)):
+            with self.subTest(launcher_keys=launcher_keys):
+                result = self.audit_summary(self.audit_report(launcher_keys))
+                self.assertIn(f"Checked {total} entitlement values across 6 processes.", result)
+                self.assertIn(f"`install-launcher` {launcher_keys}, `install-usbmuxd` 2", result)
+
+    def test_summary_does_not_claim_unverified_counts(self):
+        report = self.audit_report()
+        for bad in (None, {**report, "action": "sign"}, {**report, "completed": 26},
+                    {**report, "items": report["items"][:-1]}, {**report, "items": None}):
+            result = self.audit_summary(bad)
+            self.assertIn("Entitlement counts unavailable", result)
+            self.assertNotIn("Checked ", result)
+        for change in (dict(actual_keys=None), dict(actual_keys=["wrong"]), dict(changed=["key0"]),
+                       dict(path="VirtualMac"), dict(error="failed")):
+            bad = self.audit_report()
+            bad["items"][-2].update(change)
+            self.assertNotIn("Checked ", self.audit_summary(bad))
+        for state in ("failure", "cancelled", "skipped"):
+            self.assertNotIn("Checked ", self.audit_summary(report, state))
+
     def test_failure_summary_is_bounded_and_stage_aware(self):
-        from tempfile import TemporaryDirectory
         with TemporaryDirectory() as directory:
             logs = Path(directory)
             (logs / "stages.tsv").write_text("compile\t1700000000\tstart\ncompile\t1700000002\tend\t2\tfailure\n")

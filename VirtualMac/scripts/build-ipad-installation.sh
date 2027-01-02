@@ -52,6 +52,7 @@ ENTS="$VZ_REPO_ROOT/vz/patches/installation.ents.xml"
 HOST_ENTS="$VZ_REPO_ROOT/vz/host/VirtualMac.entitlements"
 TOOL_ENTS="$VZ_REPO_ROOT/vz/install/install-macos.entitlements"
 HELPER_ENTS="$VZ_REPO_ROOT/vz/install/restore-helper.entitlements"
+LAUNCHER_ENTS="$VZ_REPO_ROOT/vz/install/restore-launcher.entitlements"
 DA_TBD="$VZ_REPO_ROOT/vz/host/DiskArbitration-iOS.tbd"
 COREUTILS_TBD="$VZ_REPO_ROOT/vz/host/CoreUtils-iOS.tbd"
 DISKIMAGES_TBD="$VZ_REPO_ROOT/vz/host/DiskImages-iOS.tbd"
@@ -102,6 +103,7 @@ need_file "$ENTS"
 need_file "$HOST_ENTS"
 need_file "$TOOL_ENTS"
 need_file "$HELPER_ENTS"
+need_file "$LAUNCHER_ENTS"
 need_file "$DA_TBD"
 need_file "$COREUTILS_TBD"
 need_file "$DISKIMAGES_TBD"
@@ -491,7 +493,7 @@ ldid -S"$HOST_ENTS" "$HOST_HOOK"
 ldid -S"$HOST_ENTS" "$PROBE"
 ldid -S"$TOOL_ENTS" "$INSTALL_TOOL"
 ldid -S "$USB_BRIDGE_PROBE"
-ldid -S"$HELPER_ENTS" "$INSTALL_LAUNCHER"
+ldid -S"$LAUNCHER_ENTS" "$INSTALL_LAUNCHER"
 
 "$PYTHON" "$VZ_REPO_ROOT/scripts/audit-entitlements.py" \
     "$ENTS" "$INSTALLER" \
@@ -524,7 +526,7 @@ ldid -S"$HELPER_ENTS" "$INSTALL_LAUNCHER"
     - "$SSL" \
     - "$TRUST_EVALUATION" \
     - "$USB_BRIDGE_PROBE" \
-    "$HELPER_ENTS" "$INSTALL_LAUNCHER"
+    "$LAUNCHER_ENTS" "$INSTALL_LAUNCHER"
 
 otool -l "$INSTALLER" |
     awk '/LC_BUILD_VERSION/{show=1; left=7} show && left-- > 0 {print}' |

@@ -396,7 +396,7 @@ class PermissionTests(unittest.TestCase):
         ])
         self.assertEqual(set(profiles), set(processes))
         actual = [signing.parse_entitlements(profiles[path].read_bytes()) for path in processes]
-        self.assertEqual(list(map(len, actual)), [27, 12, 2, 8, 2, 15])
+        self.assertEqual(list(map(len, actual)), [27, 12, 2, 8, 3, 15])
 
     def test_profile_mismatches(self):
         for path, config in signing.ENTITLEMENTS.items():

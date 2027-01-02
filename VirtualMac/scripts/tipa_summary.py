@@ -8,6 +8,9 @@ from pathlib import Path
 import re
 
 
+MACH_O_COUNT = 27
+
+
 def read_text(logs, name):
     try:
         return (logs / name).read_text(encoding="utf-8", errors="replace")
@@ -48,6 +51,34 @@ def failure_detail(logs, stage):
     return html.escape(text[:2400]) or "See the corresponding Actions step log."
 
 
+def entitlement_counts(report):
+    """Use the completed audit for this run, including when replaying older reports."""
+    items = report.get("items")
+    if (report.get("action") != "audit" or "error" in report or not isinstance(items, list)
+            or not (report.get("completed") == report.get("total") == len(items) == MACH_O_COUNT)):
+        return None
+    counts = {}
+    seen = set()
+    for item in items:
+        if not isinstance(item, dict) or "error" in item:
+            return None
+        path, profile, keys = (item.get(field) for field in ("path", "profile", "actual_keys"))
+        if (not isinstance(path, str) or not path or path in seen
+                or not isinstance(profile, str) or not profile
+                or not isinstance(keys, list) or keys != item.get("expected_keys")
+                or not all(isinstance(key, str) and key for key in keys) or len(set(keys)) != len(keys)
+                or any(item.get(field) for field in ("missing", "extra", "changed"))):
+            return None
+        seen.add(path)
+        if profile != "-":
+            counts[path] = len(keys)
+        elif keys:
+            return None
+    if "Install/install-launcher" not in counts or "Install/install-usbmuxd" not in counts:
+        return None
+    return counts
+
+
 def summarize(logs, outcomes, run):
     first = next((stage for stage, state in outcomes.items()
                   if state in ("failure", "cancelled")), None)
@@ -74,12 +105,18 @@ def summarize(logs, outcomes, run):
     if inputs:
         lines.append(f"- Found {inputs.get('found', '?')}/73 inputs, "
                      f"{len(inputs.get('missing', []))} missing.")
-    for name, label in (("sign", "Signed"), ("entitlements", "Audited")):
-        report = read_json(logs, name)
+    audit = read_json(logs, "entitlements")
+    for report, label in ((read_json(logs, "sign"), "Signed"), (audit, "Audited")):
         if report:
-            lines.append(f"- {label} {report.get('completed', '?')}/27 Mach-O files.")
+            lines.append(f"- {label} {report.get('completed', '?')}/{MACH_O_COUNT} Mach-O files.")
     if outcomes.get("audit") == "success":
-        lines.append("- Checked 66 entitlement values across six processes.")
+        counts = entitlement_counts(audit)
+        if counts is None:
+            lines.append("- Entitlement counts unavailable. Check `entitlements.json`.")
+        else:
+            lines.append(f"- Checked {sum(counts.values())} entitlement values across {len(counts)} processes.")
+            lines.append(f"- Entitlements per helper (`install-launcher` {counts['Install/install-launcher']}, "
+                         f"`install-usbmuxd` {counts['Install/install-usbmuxd']}).")
     if archive:
         lines.append(f"- ZIP members {archive.get('members', '?')}, links "
                      f"{archive.get('links', '?')}, CRC {archive.get('crc', '?')}.")
