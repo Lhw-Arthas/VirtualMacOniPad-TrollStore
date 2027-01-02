@@ -3,6 +3,7 @@
 #include "restore_supervisor.h"
 #include "../host/usb_restore_bridge.h"
 #include <dlfcn.h>
+#include <mach/mach_time.h>
 #include <poll.h>
 #include <signal.h>
 #include <spawn.h>
@@ -135,7 +136,11 @@ static void finish_receipt(pid_t child, int fd)
                    child, state, error, initState, prelog);
 }
 
-static int start_mux(pid_t *child, int *control, int *receipt, int *probeError)
+typedef struct {
+    uint64_t before, after;
+} MuxSpawnTimes;
+
+static int start_mux(pid_t *child, int *control, int *receipt, int *probeError, MuxSpawnTimes *spawn)
 {
     char path[PATH_MAX];
     int error = VZChildPath(path, sizeof(path), "VZ_RUNTIME_ROOT", VZ_MUX_TOOL_RELATIVE);
@@ -166,7 +171,9 @@ static int start_mux(pid_t *child, int *control, int *receipt, int *probeError)
                 close(ends[1]);
                 ends[0] = ends[1] = -1;
             }
+            spawn->before = mach_absolute_time();
             error = posix_spawn(child, path, &actions, NULL, args, environ);
+            spawn->after = mach_absolute_time();
         }
         posix_spawn_file_actions_destroy(&actions);
     }
@@ -205,7 +212,21 @@ static int control_failure(const char *stage, short flags, int error)
     return error;
 }
 
-static int check_control(int mux, int timeout, bool starting)
+// A buffered R on a closed stream is evidence only. Do not consume it,
+// retry the peek or report an unexpected byte's contents.
+static void record_hangup(pid_t child, int control)
+{
+    int saved = errno;
+    char byte;
+    ssize_t count = recv(control, &byte, 1, MSG_PEEK | MSG_DONTWAIT);
+    int error = count < 0 ? errno : 0;
+    const char *pending = count < 0 ? "unknown" : count == 0 ? "eof" : byte == 'R' ? "R" : "other";
+    launcher_event("mux.startup child=%d stage=hangup pending=%s err=%d", child, pending, error);
+    errno = saved;
+}
+
+// Only wait_ready supplies a positive PID. Other checks watch for closure.
+static int check_control(int mux, int timeout, pid_t startingChild)
 {
     struct pollfd fds[] = {{STDIN_FILENO, POLLIN, 0}, {mux, POLLIN, 0}};
     int n = poll(fds, 2, timeout);
@@ -221,10 +242,10 @@ static int check_control(int mux, int timeout, bool starting)
     if (n < 0 && errno != EINTR)
         return errno;
     if (n <= 0)
-        return starting ? EAGAIN : 0;
+        return startingChild ? EAGAIN : 0;
     // A hangup together with POLLIN is not a live service, even with a
     // buffered R. Keep the host stop request above all mux events.
-    if (starting && fds[1].revents == POLLIN) {
+    if (startingChild && fds[1].revents == POLLIN) {
         char ready;
         ssize_t count = read(mux, &ready, 1);
         if (count < 0) {
@@ -236,6 +257,8 @@ static int check_control(int mux, int timeout, bool starting)
             return control_failure("eof", fds[1].revents, EPIPE);
         return ready == 'R' ? 0 : control_failure("byte", fds[1].revents, EPROTO);
     }
+    if (startingChild && (fds[1].revents & POLLHUP) && !(fds[1].revents & (POLLERR | POLLNVAL)))
+        record_hangup(startingChild, mux);
     return control_failure("poll", fds[1].revents, EPIPE);
 }
 
@@ -275,7 +298,7 @@ static int probe_mux(int control, uint64_t deadline)
         }
         ssize_t n = read(fd, response + used, need - used);
         if (n < 0 && (errno == EAGAIN || errno == EINTR)) {
-            error = check_control(control, 10, false);
+            error = check_control(control, 10, 0);
             continue;
         }
         if (n <= 0) {
@@ -297,14 +320,14 @@ static int probe_mux(int control, uint64_t deadline)
     response[used] = 0;
     if (!strstr(response + sizeof(header), "<key>BUID</key>"))
         return EPROTO;
-    return check_control(control, 0, false);
+    return check_control(control, 0, 0);
 }
 
-static int wait_ready(int control, int dir)
+static int wait_ready(int control, int dir, pid_t child)
 {
     uint64_t deadline = clock_gettime_nsec_np(CLOCK_MONOTONIC) + 5000000000ULL;
     while (clock_gettime_nsec_np(CLOCK_MONOTONIC) < deadline) {
-        int error = check_control(control, 100, true);
+        int error = check_control(control, 100, child);
         if (error == EAGAIN)
             continue;
         if (error)
@@ -444,7 +467,7 @@ static void record_mux_exec(pid_t pid, MuxPidInfo query)
 
 // Keep the kernel's raw accounting values. Small intervals can round to
 // zero and time in user space can include dyld or other initializers.
-static void record_mux_usage(pid_t pid)
+static void record_mux_usage(pid_t pid, const MuxSpawnTimes *spawn, uint64_t observed)
 {
 #ifdef RUSAGE_INFO_V0
     typedef int (*MuxPidRusage)(pid_t, int, rusage_info_t *);
@@ -455,6 +478,13 @@ static void record_mux_usage(pid_t pid)
         launcher_event("mux.startup child=%d stage=usage user=%llu system=%llu pageins=%llu",
                        pid, (unsigned long long)usage.ri_user_time,
                        (unsigned long long)usage.ri_system_time, (unsigned long long)usage.ri_pageins);
+        // Raw Mach ticks. XNU records end while saving zombie usage, not
+        // when the signal was sent. The parent can be descheduled at spawn.
+        if (spawn)
+            launcher_event("mux.startup child=%d stage=timing before=%llu after=%llu start=%llu end=%llu observed=%llu",
+                           pid, (unsigned long long)spawn->before, (unsigned long long)spawn->after,
+                           (unsigned long long)usage.ri_proc_start_abstime,
+                           (unsigned long long)usage.ri_proc_exit_abstime, (unsigned long long)observed);
         return;
     }
     int error = !query ? ENOSYS : (errno ? errno : EPROTO);
@@ -466,7 +496,7 @@ static void record_mux_usage(pid_t pid)
 
 // A phase says when the mux was reaped, not who sent a signal. The installer
 // group has its own wait trace and retains its original cleanup policy.
-static bool reap_child(pid_t pid, int options, const char *muxPhase)
+static bool reap_child(pid_t pid, int options, const char *muxPhase, const MuxSpawnTimes *spawn)
 {
     int peekError = 0;
     if (muxPhase && !strcmp(muxPhase, "before")) {
@@ -483,11 +513,12 @@ static bool reap_child(pid_t pid, int options, const char *muxPhase)
             peekError = EPROTO;
         else {
             int saved = errno;
+            uint64_t observed = mach_absolute_time();
             MuxPidInfo query = (MuxPidInfo)dlsym(RTLD_DEFAULT, "proc_pidinfo");
             record_reason(pid, query);
             record_exit_note(pid, query);
             record_mux_exec(pid, query);
-            record_mux_usage(pid);
+            record_mux_usage(pid, spawn, observed);
             errno = saved;
         }
     }
@@ -523,7 +554,7 @@ static void terminate_child(pid_t pid, bool group)
     pid_t target = group ? -pid : pid;
     kill(target, SIGTERM);
     for (unsigned i = 0; i < 10; ++i) {
-        if (reap_child(pid, WNOHANG, group ? NULL : "term")) {
+        if (reap_child(pid, WNOHANG, group ? NULL : "term", NULL)) {
             if (group)
                 kill(target, SIGKILL);
             return;
@@ -531,17 +562,18 @@ static void terminate_child(pid_t pid, bool group)
         usleep(100000);
     }
     kill(target, SIGKILL);
-    reap_child(pid, 0, group ? NULL : "kill");
+    reap_child(pid, 0, group ? NULL : "kill", NULL);
 }
 
 static int run_session(int dir, const char *tool, char **args)
 {
     pid_t mux = 0, installer = 0;
+    MuxSpawnTimes spawn = {0};
     int control = -1, receipt = -1, probeError = 0;
-    int error = check_control(-1, 0, false);
+    int error = check_control(-1, 0, 0);
     if (error)
         return error == ECANCELED ? error : report_failure("control", error);
-    error = start_mux(&mux, &control, &receipt, &probeError);
+    error = start_mux(&mux, &control, &receipt, &probeError, &spawn);
     if (error)
         return report_failure("mux.start", error);
     unsetenv("VZ_PAIR_ROOT");
@@ -549,7 +581,7 @@ static int run_session(int dir, const char *tool, char **args)
     if (probeError)
         launcher_event("mux.diag child=%d probe=failed entry=unknown log=unknown err=%d premain=unknown prelog=unknown",
                        mux, probeError);
-    error = wait_ready(control, dir);
+    error = wait_ready(control, dir, mux);
     if (!error) {
         finish_receipt(mux, receipt);
         receipt = -1;
@@ -586,17 +618,17 @@ static int run_session(int dir, const char *tool, char **args)
             error = report_failure("installer.wait", errno);
             break;
         }
-        error = check_control(control, 100, false);
+        error = check_control(control, 100, 0);
         if (error && error != ECANCELED)
             report_failure(error == EPIPE ? "mux.live" : "control", error);
     }
     terminate_child(installer, true);
     // EOF can precede waitability. Give an exiting peer one bounded grace
     // period before closing our endpoint or sending any teardown signal.
-    bool reaped = reap_child(mux, WNOHANG, "before");
+    bool reaped = reap_child(mux, WNOHANG, "before", &spawn);
     if (!reaped && error == EPIPE && !stopping) {
         usleep(50000);
-        reaped = reap_child(mux, WNOHANG, "before");
+        reaped = reap_child(mux, WNOHANG, "before", &spawn);
     }
     close(control);
     if (!reaped)
