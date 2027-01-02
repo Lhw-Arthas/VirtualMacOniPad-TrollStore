@@ -17,14 +17,40 @@ static void stop_service(int sig)
     stopping = 1;
 }
 
+// stdout is the launcher's per-attempt log, independent of the daemon's
+// stderr. Never send diagnostic bytes over the readiness socket on stdin.
+static void mux_event(const char *stage, int error)
+{
+    int saved = errno;
+    struct stat info;
+    int flags = fcntl(STDOUT_FILENO, F_GETFL);
+    if (flags >= 0 && (flags & O_APPEND) && !fstat(STDOUT_FILENO, &info) &&
+        S_ISREG(info.st_mode) && info.st_nlink == 1) {
+        char line[96];
+        int n = snprintf(line, sizeof(line), "MUX1 p=%d stage=%s err=%d\n",
+                         (int)getpid(), stage, error);
+        if (n > 0 && (size_t)n < sizeof(line))
+            (void)write(STDOUT_FILENO, line, (size_t)n);
+    }
+    errno = saved;
+}
+
 static int serve(int listener)
 {
     struct fdlist fds;
     fdlist_create(&fds);
     uint64_t scan = 0;
     int error = 0;
-    if (write(STDIN_FILENO, "R", 1) != 1)
-        error = EPIPE;
+    ssize_t sent;
+    do {
+        sent = write(STDIN_FILENO, "R", 1);
+    } while (sent < 0 && errno == EINTR && !stopping);
+    if (sent != 1) {
+        error = sent < 0 ? errno : EPIPE;
+        mux_event("ready.write", error);
+    } else {
+        mux_event("ready.sent", 0);
+    }
     while (!stopping && !error) {
         uint64_t now = mstime64();
         if (now >= scan) {
@@ -68,6 +94,8 @@ static int serve(int listener)
         }
         device_check_timeouts();
     }
+    if (sent == 1 && error)
+        mux_event("serve", error);
     fdlist_free(&fds);
     return error;
 }
@@ -78,28 +106,52 @@ int main(void)
     signal(SIGINT, stop_service);
     signal(SIGTERM, stop_service);
     umask(0077);
+    mux_event("entry", 0);
+    errno = 0;
     FILE *log = VZOpenLog("vz-usbmuxd.log", 1);
-    if (!log || dup2(fileno(log), STDERR_FILENO) < 0)
+    if (!log) {
+        mux_event("log.open", errno);
         return 1;
+    }
+    if (dup2(fileno(log), STDERR_FILENO) < 0) {
+        mux_event("log.redirect", errno);
+        fclose(log);
+        return 1;
+    }
     fclose(log);
     struct sockaddr_un address = { .sun_family = AF_UNIX };
+    const char *stage = "path";
     int error = VZChildPath(address.sun_path, sizeof(address.sun_path),
                             "VZ_RUN_ROOT", VZ_MUX_SOCKET);
-    if (!error)
+    if (!error) {
+        stage = "pairing";
         error = -pairing_open();
+    }
     int listener = -1;
     if (!error) {
+        stage = "socket";
         listener = socket(AF_UNIX, SOCK_STREAM, 0);
-        if (listener < 0 || bind(listener, (struct sockaddr *)&address, sizeof(address)))
+        if (listener < 0)
             error = errno;
     }
     if (!error) {
-        if (chmod(address.sun_path, 0600) || listen(listener, SOMAXCONN)) {
+        stage = "bind";
+        if (bind(listener, (struct sockaddr *)&address, sizeof(address)))
+            error = errno;
+    }
+    if (!error) {
+        if (chmod(address.sun_path, 0600)) {
+            stage = "chmod";
+            error = errno;
+        } else if (listen(listener, SOMAXCONN)) {
+            stage = "listen";
             error = errno;
         } else {
+            mux_event("init", 0);
             client_init();
             device_init();
             error = serve(listener);
+            stage = NULL; // serve reports its own errors.
             mux_detach();
             client_shutdown();
             device_shutdown();
@@ -109,7 +161,10 @@ int main(void)
     if (listener >= 0)
         close(listener);
     pairing_close();
-    if (error)
+    if (error) {
+        if (stage)
+            mux_event(stage, error);
         fprintf(stderr, "USBMux restore service: %s\n", strerror(error));
+    }
     return error ? 1 : 0;
 }

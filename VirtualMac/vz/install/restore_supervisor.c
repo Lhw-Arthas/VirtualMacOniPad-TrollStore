@@ -89,11 +89,17 @@ static int start_installer(pid_t *child, const char *tool, char **args)
     return error;
 }
 
+static int control_failure(const char *stage, short flags, int error)
+{
+    launcher_event("mux.control stage=%s flags=%d err=%d", stage, flags, error);
+    return error;
+}
+
 static int check_control(int mux, int timeout, bool starting)
 {
     struct pollfd fds[] = {{STDIN_FILENO, POLLIN, 0}, {mux, POLLIN, 0}};
     int n = poll(fds, 2, timeout);
-    if (stopping || fds[0].revents) {
+    if (stopping || (n > 0 && fds[0].revents)) {
         // A readable pipe can also indicate EOF. The host request and cleanup
         // events distinguish user cancellation from loss of the parent.
         short events = fds[0].revents;
@@ -106,12 +112,21 @@ static int check_control(int mux, int timeout, bool starting)
         return errno;
     if (n <= 0)
         return starting ? EAGAIN : 0;
+    // A hangup together with POLLIN is not a live service, even with a
+    // buffered R. Keep the host stop request above all mux events.
     if (starting && fds[1].revents == POLLIN) {
         char ready;
-        if (read(mux, &ready, 1) == 1 && ready == 'R')
-            return 0;
+        ssize_t count = read(mux, &ready, 1);
+        if (count < 0) {
+            if (errno == EINTR || errno == EAGAIN)
+                return EAGAIN;
+            return control_failure("read", fds[1].revents, errno);
+        }
+        if (!count)
+            return control_failure("eof", fds[1].revents, EPIPE);
+        return ready == 'R' ? 0 : control_failure("byte", fds[1].revents, EPROTO);
     }
-    return EPIPE;
+    return control_failure("poll", fds[1].revents, EPIPE);
 }
 
 // Exercise the actual public socket, plist parser and persistent BUID
@@ -196,6 +211,33 @@ static int wait_ready(int control, int dir)
     return report_failure("mux.ready", ETIMEDOUT);
 }
 
+// A phase says when the mux was reaped, not who sent a signal. The installer
+// group has its own wait trace and retains its original cleanup policy.
+static bool reap_child(pid_t pid, int options, const char *muxPhase)
+{
+    int status;
+    pid_t done;
+    do {
+        done = waitpid(pid, &status, options);
+    } while (done < 0 && errno == EINTR);
+    if (!done)
+        return false;
+    if (!muxPhase)
+        return done == pid || (done < 0 && errno == ECHILD);
+    if (done != pid) {
+        int error = errno;
+        launcher_event("mux.wait child=%d phase=%s err=%d", pid, muxPhase, error);
+        return error == ECHILD;
+    }
+    if (WIFEXITED(status))
+        launcher_event("mux.wait child=%d phase=%s exit=%d", pid, muxPhase, WEXITSTATUS(status));
+    else if (WIFSIGNALED(status))
+        launcher_event("mux.wait child=%d phase=%s sig=%d", pid, muxPhase, WTERMSIG(status));
+    else
+        return false;
+    return true;
+}
+
 static void terminate_child(pid_t pid, bool group)
 {
     if (pid <= 0)
@@ -203,8 +245,7 @@ static void terminate_child(pid_t pid, bool group)
     pid_t target = group ? -pid : pid;
     kill(target, SIGTERM);
     for (unsigned i = 0; i < 10; ++i) {
-        pid_t done = waitpid(pid, NULL, WNOHANG);
-        if (done == pid || (done < 0 && errno == ECHILD)) {
+        if (reap_child(pid, WNOHANG, group ? NULL : "term")) {
             if (group)
                 kill(target, SIGKILL);
             return;
@@ -212,7 +253,7 @@ static void terminate_child(pid_t pid, bool group)
         usleep(100000);
     }
     kill(target, SIGKILL);
-    while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) {}
+    reap_child(pid, 0, group ? NULL : "kill");
 }
 
 static int run_session(int dir, const char *tool, char **args)
@@ -267,8 +308,16 @@ static int run_session(int dir, const char *tool, char **args)
             report_failure(error == EPIPE ? "mux.live" : "control", error);
     }
     terminate_child(installer, true);
+    // EOF can precede waitability. Give an exiting peer one bounded grace
+    // period before closing our endpoint or sending any teardown signal.
+    bool reaped = reap_child(mux, WNOHANG, "before");
+    if (!reaped && error == EPIPE && !stopping) {
+        usleep(50000);
+        reaped = reap_child(mux, WNOHANG, "before");
+    }
     close(control);
-    terminate_child(mux, false);
+    if (!reaped)
+        terminate_child(mux, false);
     if (error)
         fprintf(stderr, "INSTALL_RESTORE_STOPPED %s\n", strerror(error));
     return error;
