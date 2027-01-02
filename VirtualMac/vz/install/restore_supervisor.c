@@ -2,10 +2,12 @@
 // owns the mux socketpair and install-macos' separate process group.
 #include "restore_supervisor.h"
 #include "../host/usb_restore_bridge.h"
+#include <dlfcn.h>
 #include <poll.h>
 #include <signal.h>
 #include <spawn.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <sys/file.h>
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -43,7 +45,75 @@ static int clear_sockets(int dir)
     return mux ? mux : usb;
 }
 
-static int start_mux(pid_t *child, int *control)
+// Reserve the receiver's fd number in the child for the sender, so dup2
+// cannot overwrite any existing child action. Both originals are CLOEXEC.
+static int prepare_receipt(posix_spawn_file_actions_t *actions, int ends[2])
+{
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, ends)) {
+        ends[0] = ends[1] = -1;
+        return errno;
+    }
+    int yes = 1;
+    if (fcntl(ends[0], F_SETFD, FD_CLOEXEC) < 0 ||
+        fcntl(ends[1], F_SETFD, FD_CLOEXEC) < 0 ||
+        setsockopt(ends[1], SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof(yes)))
+        return errno;
+    char test;
+    errno = 0;
+    if (send(ends[1], "?", 1, MSG_DONTWAIT) != 1 ||
+        recv(ends[0], &test, 1, MSG_DONTWAIT) != 1 || test != '?')
+        return errno ? errno : EIO;
+    return posix_spawn_file_actions_adddup2(actions, ends[1], ends[0]);
+}
+
+static bool valid_entry_result(MuxEntryResult r)
+{
+    if (r.expected < 0 || r.expected >= 96 || r.error < 0)
+        return false;
+    switch (r.outcome) {
+        case 'D': return !r.expected && !r.written;
+        case 'W': return r.expected > 0 && r.written == r.expected && !r.error;
+        case 'F': return r.error && (r.expected ? r.written >= -1 && r.written < r.expected
+                                                : r.written == 0);
+        default: return false;
+    }
+}
+
+// Called after the ready probe, or after teardown on failure. Never wait
+// for diagnostics. A missing suffix cannot invalidate an observed entry.
+static void finish_receipt(pid_t child, int fd)
+{
+    if (fd < 0)
+        return;
+    unsigned char data[1 + sizeof(MuxEntryResult) + 1];
+    size_t used = 0;
+    int error = 0;
+    while (used < sizeof(data)) {
+        ssize_t n = recv(fd, data + used, sizeof(data) - used, MSG_DONTWAIT);
+        if (n <= 0) {
+            error = n < 0 ? errno : 0;
+            break;
+        }
+        used += (size_t)n;
+    }
+    close(fd);
+    bool entry = used && data[0] == 'E';
+    MuxEntryResult result;
+    if (!error && entry && used == 1 + sizeof(result)) {
+        memcpy(&result, data + 1, sizeof(result));
+        if (valid_entry_result(result)) {
+            launcher_event("mux.diag child=%d probe=ok entry=seen log=%c err=%d written=%d expected=%d",
+                           child, result.outcome, result.error, result.written, result.expected);
+            return;
+        }
+    }
+    if (!error && used && !(entry && used == 1))
+        error = EPROTO;
+    const char *state = entry ? "seen" : error ? "unknown" : "unobserved";
+    launcher_event("mux.diag child=%d probe=ok entry=%s log=unknown err=%d", child, state, error);
+}
+
+static int start_mux(pid_t *child, int *control, int *receipt, int *probeError)
 {
     char path[PATH_MAX];
     int error = VZChildPath(path, sizeof(path), "VZ_RUNTIME_ROOT", VZ_MUX_TOOL_RELATIVE);
@@ -58,14 +128,32 @@ static int start_mux(pid_t *child, int *control)
     if (fcntl(pair[0], F_SETFD, FD_CLOEXEC) < 0 ||
         fcntl(pair[1], F_SETFD, FD_CLOEXEC) < 0)
         error = errno;
+    int ends[2] = {-1, -1};
     posix_spawn_file_actions_t actions;
     if (!error && !(error = posix_spawn_file_actions_init(&actions))) {
         error = posix_spawn_file_actions_adddup2(&actions, pair[1], STDIN_FILENO);
-        char *args[] = {path, NULL};
-        if (!error)
+        char number[16];
+        char *args[] = {path, NULL, NULL};
+        if (!error) {
+            *probeError = prepare_receipt(&actions, ends);
+            if (!*probeError) {
+                snprintf(number, sizeof(number), "%d", ends[0]);
+                args[1] = number;
+            } else if (ends[0] >= 0) {
+                close(ends[0]);
+                close(ends[1]);
+                ends[0] = ends[1] = -1;
+            }
             error = posix_spawn(child, path, &actions, NULL, args, environ);
+        }
         posix_spawn_file_actions_destroy(&actions);
     }
+    if (ends[1] >= 0)
+        close(ends[1]);
+    if (error && ends[0] >= 0)
+        close(ends[0]);
+    if (!error)
+        *receipt = ends[0];
     close(pair[1]);
     if (error)
         close(pair[0]);
@@ -211,23 +299,120 @@ static int wait_ready(int control, int dir)
     return report_failure("mux.ready", ETIMEDOUT);
 }
 
+// Private Darwin ABI, xnu-8792.61.2 bsd/sys/proc_info.h and sys/reason.h.
+// Query only our waitable mux child, never a numeric PID after it is reaped.
+typedef int (*MuxPidInfo)(int, int, uint64_t, void *, int);
+enum { MuxReasonInfo = 24, MuxReasonBasic = 25, MuxReasonSignal = 2 };
+typedef struct __attribute__((packed)) {
+    uint32_t ns;
+    uint64_t code, flags;
+    uint32_t size;
+} MuxBasic;
+typedef struct __attribute__((packed)) {
+    MuxBasic basic;
+    uint64_t buffer;
+} MuxDetail;
+_Static_assert(sizeof(MuxBasic) == 24 && sizeof(MuxDetail) == 32, "exit reason ABI");
+
+// kern_sig.c build_signal_reason records the current process in a flat
+// OS_REASON kcdata buffer. Reject ambiguous records and never export names.
+static int signal_sender(const unsigned char *data, size_t length)
+{
+    int32_t sender = -1;
+    size_t offset = 0;
+    while (length - offset >= 16) {
+        uint32_t type, size;
+        memcpy(&type, data + offset, 4);
+        memcpy(&size, data + offset + 4, 4);
+        offset += 16;
+        if (size > length - offset || size % 16)
+            return -1;
+        if (offset == 16) {
+            if (type != 0x53A20900u || size)
+                return -1;
+        } else if (type == 0xF19158EDu) {
+            return !size && offset == length ? sender : -1;
+        } else if (type == 0x36u) {
+            if (sender != -1 || size != 16)
+                return -1;
+            memcpy(&sender, data + offset, sizeof(sender));
+            if (sender < 0)
+                return -1;
+        } else if (type != 0x37u) {
+            return -1;
+        }
+        offset += size;
+    }
+    return -1;
+}
+
+static void record_reason(pid_t pid)
+{
+    MuxPidInfo query = (MuxPidInfo)dlsym(RTLD_DEFAULT, "proc_pidinfo");
+    MuxBasic basic = {0};
+    errno = 0;
+    if (!query || query(pid, MuxReasonBasic, 0, &basic, sizeof(basic)) != sizeof(basic)) {
+        int error = !query ? ENOSYS : errno ? errno : EPROTO;
+        launcher_event("mux.reason child=%d stage=basic err=%d", pid, error);
+        return;
+    }
+    launcher_event("mux.reason child=%d stage=basic ns=%u code=%llu flags=%llu size=%u",
+                   pid, basic.ns, (unsigned long long)basic.code,
+                   (unsigned long long)basic.flags, basic.size);
+    if (basic.ns != MuxReasonSignal || basic.code != SIGKILL || !basic.size)
+        return;
+    unsigned char data[5120] = {0}; // Local bound, independent of the OS limit.
+    MuxDetail detail = { .basic.size = basic.size, .buffer = (uintptr_t)data };
+    int error = 0, sender = -1;
+    errno = 0;
+    if (basic.size > sizeof(data))
+        error = EOVERFLOW;
+    else if (query(pid, MuxReasonInfo, 0, &detail, sizeof(detail)) != sizeof(detail))
+        error = errno ? errno : EPROTO;
+    else if (memcmp(&detail.basic, &basic, sizeof(basic)) ||
+             (sender = signal_sender(data, basic.size)) < 0)
+        error = EPROTO;
+    if (error)
+        launcher_event("mux.reason child=%d stage=detail err=%d", pid, error);
+    else
+        launcher_event("mux.reason child=%d stage=detail sender=%d", pid, sender);
+}
+
 // A phase says when the mux was reaped, not who sent a signal. The installer
 // group has its own wait trace and retains its original cleanup policy.
 static bool reap_child(pid_t pid, int options, const char *muxPhase)
 {
+    int peekError = 0;
+    if (muxPhase && !strcmp(muxPhase, "before")) {
+        siginfo_t info = {0};
+        int rc;
+        do {
+            rc = waitid(P_PID, (id_t)pid, &info, WEXITED | WNOWAIT | WNOHANG);
+        } while (rc < 0 && errno == EINTR);
+        if (rc < 0)
+            peekError = errno;
+        else if (!info.si_pid)
+            return false;
+        else if (info.si_pid != pid)
+            peekError = EPROTO;
+        else
+            record_reason(pid);
+    }
     int status;
     pid_t done;
     do {
         done = waitpid(pid, &status, options);
     } while (done < 0 && errno == EINTR);
+    int waitError = done < 0 ? errno : 0;
     if (!done)
         return false;
     if (!muxPhase)
         return done == pid || (done < 0 && errno == ECHILD);
+    if (peekError)
+        launcher_event("mux.reason child=%d stage=peek err=%d", pid, peekError);
     if (done != pid) {
-        int error = errno;
-        launcher_event("mux.wait child=%d phase=%s err=%d", pid, muxPhase, error);
-        return error == ECHILD;
+        launcher_event("mux.wait child=%d phase=%s err=%d", pid, muxPhase, waitError);
+        return waitError == ECHILD;
     }
     if (WIFEXITED(status))
         launcher_event("mux.wait child=%d phase=%s exit=%d", pid, muxPhase, WEXITSTATUS(status));
@@ -259,17 +444,21 @@ static void terminate_child(pid_t pid, bool group)
 static int run_session(int dir, const char *tool, char **args)
 {
     pid_t mux = 0, installer = 0;
-    int control = -1;
+    int control = -1, receipt = -1, probeError = 0;
     int error = check_control(-1, 0, false);
     if (error)
         return error == ECANCELED ? error : report_failure("control", error);
-    error = start_mux(&mux, &control);
+    error = start_mux(&mux, &control, &receipt, &probeError);
     if (error)
         return report_failure("mux.start", error);
     unsetenv("VZ_PAIR_ROOT");
     launcher_event("mux.start child=%d", mux);
+    if (probeError)
+        launcher_event("mux.diag child=%d probe=failed entry=unknown log=unknown err=%d", mux, probeError);
     error = wait_ready(control, dir);
     if (!error) {
+        finish_receipt(mux, receipt);
+        receipt = -1;
         printf("INSTALL_USBMUX_READY pid=%d\n", mux);
         launcher_event("mux.ready child=%d", mux);
         error = start_installer(&installer, tool, args);
@@ -318,6 +507,7 @@ static int run_session(int dir, const char *tool, char **args)
     close(control);
     if (!reaped)
         terminate_child(mux, false);
+    finish_receipt(mux, receipt);
     if (error)
         fprintf(stderr, "INSTALL_RESTORE_STOPPED %s\n", strerror(error));
     return error;

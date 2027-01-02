@@ -2,6 +2,7 @@
 // Foreground service for one restore. stdin is a private bidirectional
 // socketpair to install-launcher. EOF also covers a lost supervisor.
 #include "../../host/VZRuntimeEnvironment.h"
+#include "../restore_supervisor.h"
 #include "transport.h"
 #include "pairing.h"
 #include <sys/socket.h>
@@ -19,20 +20,52 @@ static void stop_service(int sig)
 
 // stdout is the launcher's per-attempt log, independent of the daemon's
 // stderr. Never send diagnostic bytes over the readiness socket on stdin.
-static void mux_event(const char *stage, int error)
+static MuxEntryResult mux_event(const char *stage, int error)
 {
     int saved = errno;
+    MuxEntryResult result = { .outcome = 'D' };
     struct stat info;
+    errno = 0;
     int flags = fcntl(STDOUT_FILENO, F_GETFL);
     if (flags >= 0 && (flags & O_APPEND) && !fstat(STDOUT_FILENO, &info) &&
         S_ISREG(info.st_mode) && info.st_nlink == 1) {
         char line[96];
         int n = snprintf(line, sizeof(line), "MUX1 p=%d stage=%s err=%d\n",
                          (int)getpid(), stage, error);
-        if (n > 0 && (size_t)n < sizeof(line))
-            (void)write(STDOUT_FILENO, line, (size_t)n);
+        result.outcome = 'F';
+        if (n > 0 && (size_t)n < sizeof(line)) {
+            result.expected = n;
+            result.written = (int)write(STDOUT_FILENO, line, (size_t)n);
+            if (result.written == n)
+                result.outcome = 'W';
+            else
+                result.error = result.written < 0 ? errno : EIO;
+        } else {
+            result.error = EOVERFLOW;
+        }
+    } else {
+        result.error = errno; // zero for a policy rejection without a syscall error
     }
     errno = saved;
+    return result;
+}
+
+// The optional descriptor is passed only to this child. A lost prefix must
+// never be followed by a result that might look like a new prefix.
+static int send_entry(int argc, char **argv)
+{
+    if (argc != 2)
+        return -1;
+    char *end;
+    errno = 0;
+    long value = strtol(argv[1], &end, 10);
+    if (errno || *end || value <= STDERR_FILENO || value > INT_MAX)
+        return -1;
+    int fd = (int)value;
+    if (send(fd, "E", 1, MSG_DONTWAIT) == 1)
+        return fd;
+    close(fd);
+    return -1;
 }
 
 static int serve(int listener)
@@ -100,13 +133,18 @@ static int serve(int listener)
     return error;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     signal(SIGPIPE, SIG_IGN);
+    int receipt = send_entry(argc, argv);
     signal(SIGINT, stop_service);
     signal(SIGTERM, stop_service);
     umask(0077);
-    mux_event("entry", 0);
+    MuxEntryResult result = mux_event("entry", 0);
+    if (receipt >= 0) {
+        (void)send(receipt, &result, sizeof(result), MSG_DONTWAIT);
+        close(receipt);
+    }
     errno = 0;
     FILE *log = VZOpenLog("vz-usbmuxd.log", 1);
     if (!log) {

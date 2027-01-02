@@ -5,6 +5,7 @@ from pathlib import Path
 import os
 import re
 import socket
+import struct
 import subprocess
 import sys
 import unittest
@@ -126,7 +127,8 @@ HOST_EVENTS = {"begin", "spawn.ok", "start.fail", "wait", "cancel.request", "can
 RECEIPT_EVENTS = {"receipt.sent", "receipt.unavailable", "receipt.fail"}
 CHILD_EVENTS = RECEIPT_EVENTS | {
     "entry", "identity.ok", "identity.fail", "check.fail", "log.ready", "supervise.begin",
-    "mux.start", "mux.control", "mux.ready", "mux.wait", "installer.start", "installer.wait", "stop", "fail",
+    "mux.start", "mux.control", "mux.ready", "mux.wait", "mux.reason", "mux.diag",
+    "installer.start", "installer.wait", "stop", "fail",
     "supervise.end", "trace.degraded",
 }
 
@@ -565,7 +567,134 @@ class ReceiptTests(unittest.TestCase):
                 self.assertEqual(classify([*lines[:idx], summary, *lines[idx:]]), expected)
 
 
+def mux_receipt(data, error=0):
+    """Independent decoder for the local arm64 receipt. EOF alone proves no entry was seen."""
+    if not data:
+        return ("unknown" if error else "unobserved", "unknown")
+    if data[0] != ord("E"):
+        return "unknown", "unknown"
+    if not error and len(data) == 17:
+        tag, err, written, expected = struct.unpack("<4i", data[1:])
+        if err >= 0 and 0 <= expected < 96:
+            if tag == ord("W") and not err and written == expected > 0:
+                return "seen", "W"
+            if tag == ord("D") and written == expected == 0:
+                return "seen", "D"
+            if tag == ord("F") and err and (written == expected == 0 or
+                                            expected > 0 and -1 <= written < expected):
+                return "seen", "F"
+    return "seen", "unknown"
+
+
+def mux_sender(data):
+    """Read only the PID from a complete flat OS_REASON signal payload."""
+    if len(data) > 5120 or len(data) < 32 or len(data) % 16:
+        return None
+    pid = None
+    offset = 0
+    while offset < len(data):
+        kind, size, _ = struct.unpack_from("<IIQ", data, offset)
+        offset += 16
+        if size % 16 or size > len(data) - offset:
+            return None
+        if offset == 16:
+            if (kind, size) != (0x53A20900, 0):
+                return None
+        elif kind == 0xF19158ED:
+            return pid if not size and offset == len(data) else None
+        elif kind == 0x36:
+            if size != 16 or pid is not None:
+                return None
+            pid, = struct.unpack_from("<i", data, offset)
+            if pid < 0:
+                return None
+        elif kind != 0x37:
+            return None
+        offset += size
+    return None
+
+
 class MuxTests(unittest.TestCase):
+    def test_independent_receipt(self):
+        ordered(SUPERVISOR, "static int prepare_receipt(", "socketpair(AF_UNIX, SOCK_STREAM",
+                "ends[0], F_SETFD, FD_CLOEXEC", "ends[1], F_SETFD, FD_CLOEXEC",
+                "SO_NOSIGPIPE", 'send(ends[1], "?", 1, MSG_DONTWAIT)',
+                "recv(ends[0], &test, 1, MSG_DONTWAIT)", "adddup2(actions, ends[1], ends[0])",
+                "static void finish_receipt(", "MSG_DONTWAIT", "close(fd)", "valid_entry_result(",
+                "pair[1], STDIN_FILENO", "prepare_receipt(&actions, ends)", "args[1] = number",
+                "posix_spawn(child, path,", "close(ends[1])", "error && ends[0] >= 0",
+                "static int run_session(", "wait_ready(control, dir)", "finish_receipt(mux, receipt)",
+                "receipt = -1", "start_installer(", "terminate_child(mux, false)",
+                "finish_receipt(mux, receipt)")
+        ordered(MUX, "result.written = (int)write(", "result.written == n", "result.outcome = 'W'",
+                "result.written < 0 ? errno : EIO", "static int send_entry(",
+                'send(fd, "E", 1, MSG_DONTWAIT)', "signal(SIGPIPE, SIG_IGN)",
+                "send_entry(argc, argv)", 'mux_event("entry", 0)', "send(receipt, &result,",
+                "MSG_DONTWAIT", "close(receipt)", 'VZOpenLog("vz-usbmuxd.log"')
+
+    def test_receipt_outcomes(self):
+        self.assertEqual(mux_receipt(b""), ("unobserved", "unknown"))
+        self.assertEqual(mux_receipt(b"", 35), ("unknown", "unknown"))
+        self.assertEqual(mux_receipt(b"R"), ("unknown", "unknown"))
+        for tag, err, n, size in [("D", 0, 0, 0), ("D", 9, 0, 0), ("F", 5, 4, 32),
+                                  ("F", 28, -1, 32), ("F", 84, 0, 0), ("W", 0, 32, 32)]:
+            wire = b"E" + struct.pack("<4i", ord(tag), err, n, size)
+            self.assertEqual(mux_receipt(wire), ("seen", tag))
+            for end in range(1, len(wire)):
+                self.assertEqual(mux_receipt(wire[:end]), ("seen", "unknown"))
+            self.assertEqual(mux_receipt(wire + b"x"), ("seen", "unknown"))
+            self.assertEqual(mux_receipt(wire, 35), ("seen", "unknown"))
+        for tag, err, n, size in [("W", 0, 4, 32), ("D", 0, 2, 0), ("F", 0, -1, 32),
+                                  ("F", 5, 32, 32), ("W", 0, 96, 96), ("?", 0, 0, 0)]:
+            wire = b"E" + struct.pack("<4i", ord(tag), err, n, size)
+            self.assertEqual(mux_receipt(wire), ("seen", "unknown"))
+
+    def test_reason_before_reap(self):
+        ordered(SUPERVISOR, "MuxReasonInfo = 24, MuxReasonBasic = 25, MuxReasonSignal = 2",
+                "sizeof(MuxBasic) == 24 && sizeof(MuxDetail) == 32",
+                "0x53A20900u", "0xF19158EDu", "0x36u", "size != 16", "0x37u",
+                'dlsym(RTLD_DEFAULT, "proc_pidinfo")', "query(pid, MuxReasonBasic,",
+                "ENOSYS", "stage=basic err=", "stage=basic ns=", "basic.ns != MuxReasonSignal",
+                "basic.code != SIGKILL", "basic.size > sizeof(data)", "query(pid, MuxReasonInfo,",
+                "memcmp(&detail.basic, &basic", "signal_sender(data, basic.size)",
+                "stage=detail err=", "stage=detail sender=", "static bool reap_child(",
+                'muxPhase && !strcmp(muxPhase, "before")', "waitid(P_PID, (id_t)pid, &info,",
+                "WEXITED | WNOWAIT | WNOHANG", "errno == EINTR", "peekError = errno",
+                "!info.si_pid", "return false;", "info.si_pid != pid", "record_reason(pid)",
+                "waitpid(pid, &status, options)", "stage=peek err=", "waitError == ECHILD")
+        self.assertEqual(SUPERVISOR.count("record_reason(pid);"), 1)
+        self.assertEqual(SUPERVISOR.count("waitpid(pid,"), 1)
+
+    def test_reason_payload(self):
+        def item(kind, data=b""):
+            return struct.pack("<IIQ", kind, len(data), 0) + data
+        begin, end = item(0x53A20900), item(0xF19158ED)
+        pid = item(0x36, struct.pack("<i12x", 42))
+        name = item(0x37, b"ignored".ljust(16, b"\0"))
+        valid = begin + pid + name + end
+        self.assertEqual(mux_sender(valid), 42)
+        for n in range(len(valid)):
+            self.assertIsNone(mux_sender(valid[:n]))
+        for invalid in (pid + end, begin + name + end, valid + end, begin + pid + pid + end,
+                        begin + item(0x36, bytes(32)) + end, begin + item(0x36, b"\xff"*16) + end,
+                        begin + item(0x38, bytes(16)) + pid + end, begin + pid + bytes(5120) + end):
+            self.assertIsNone(mux_sender(invalid))
+
+    def test_diagnostics_do_not_decide_outcome(self):
+        self.assertTrue({"mux.diag", "mux.reason"} <= CHILD_EVENTS)
+        for record in ("mux.diag child=78 probe=failed entry=unknown log=unknown err=24",
+                       "mux.diag child=78 probe=ok entry=unobserved log=unknown err=0",
+                       "mux.diag child=78 probe=ok entry=seen log=F err=28 written=-1 expected=32",
+                       "mux.reason child=78 stage=peek err=22", "mux.reason child=78 stage=basic err=1",
+                       "mux.reason child=78 stage=basic ns=2 code=9 flags=0 size=64",
+                       "mux.reason child=78 stage=detail sender=42"):
+            evidence = child(record)
+            events = ok + [child("mux.start child=78"), child("fail stage=mux.ready err=32"),
+                           evidence, child("mux.wait child=78 phase=before sig=9")]
+            self.assertEqual(classify(trial(events, wait(1, "failure"))), "mux.ready")
+            self.assertEqual(classify(trial(ready + [cancel, stop, evidence], wait(), [cleanup])), "user.cancel")
+            self.assertEqual(classify(trial(ready + [evidence], wait(0, "success"), [complete])), "success")
+
     def test_control(self):
         ordered(SUPERVISOR, "return ECANCELED;", "fds[1].revents == POLLIN",
                 "read(mux, &ready, 1)", "errno == EINTR || errno == EAGAIN", "return EAGAIN;",
