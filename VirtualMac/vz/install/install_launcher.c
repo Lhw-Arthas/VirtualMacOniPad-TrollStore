@@ -5,10 +5,12 @@
 #include "restore_supervisor.h"
 #include <dirent.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <strings.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 // Only the install invocation inherits the app's diagnostic stream.
@@ -327,11 +329,24 @@ int main(int argc, char **argv)
     launcher_event("supervise.begin");
     receipt_byte('S');
     close_receipt();
-    int error = supervise_restore(tool, args);
+    MuxStartupExit startupExit;
+    int error = supervise_restore(tool, args, &startupExit);
     launcher_event("supervise.end rc=%d err=%d", error ? 1 : 0, error);
     if (traceFD >= 3)
         close(traceFD);
-    if (error)
+    // The app stores the tail beginning with the final INSTALL_FAILED line.
+    // Keep the original pipe error together with the independently observed exit.
+    if (error == EPIPE && startupExit.child > 0) {
+        if (WIFSIGNALED(startupExit.status)) {
+            int sig = WTERMSIG(startupExit.status);
+            fprintf(stderr, "INSTALL_FAILED\tinstaller: USBMux startup failed (pid=%d signal=%d%s before cleanup): %s\n",
+                    startupExit.child, sig, sig == SIGKILL ? " (SIGKILL)" : "", strerror(error));
+        } else {
+            fprintf(stderr, "INSTALL_FAILED\tinstaller: USBMux startup failed (pid=%d exit=%d before cleanup): %s\n",
+                    startupExit.child, WEXITSTATUS(startupExit.status), strerror(error));
+        }
+    } else if (error) {
         fprintf(stderr, "INSTALL_FAILED\tinstaller: %s\n", strerror(error));
+    }
     return error ? 1 : 0;
 }

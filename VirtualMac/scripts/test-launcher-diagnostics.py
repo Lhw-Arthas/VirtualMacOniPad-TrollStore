@@ -75,7 +75,7 @@ def check_sources(app, env, launcher, supervisor):
             "O_APPEND | O_NOFOLLOW", "info.st_nlink != 1", "preserve_trace();",
             "dup2(log, STDOUT_FILENO)", "dup2(log, STDERR_FILENO)", 'check_failure("redirect", errno)',
             "setlinebuf(stderr)", '"log.ready"', 'setenv("VZ_DEBUG_LOGGING"', '"supervise.begin"',
-            "supervise_restore(tool, args)", '"supervise.end rc=%d err=%d"', "close(traceFD)",
+            "supervise_restore(tool, args, &startupExit)", '"supervise.end rc=%d err=%d"', "close(traceFD)",
             r"INSTALL_FAILED\tinstaller: %s", "return error ? 1 : 0;")
     if list(dict.fromkeys(re.findall(r'return check_failure\("([a-z]+)"', main))) != CHECKS:
         raise AssertionError("incomplete preflight diagnostics")
@@ -91,7 +91,7 @@ def check_sources(app, env, launcher, supervisor):
             '"installer.wait child=%d sig=%d"', "kill(-installer, SIGKILL)", "error = EIO",
             "check_control(control, 100, 0)", '"mux.live"', "terminate_child(installer, true)",
             "close(control)", "terminate_child(mux, false)", "INSTALL_RESTORE_STOPPED",
-            "LOCK_EX | LOCK_NB", "clear_sockets(dir)", "run_session(dir, tool, args)",
+            "LOCK_EX | LOCK_NB", "clear_sockets(dir)", "run_session(dir, tool, args, startupExit)",
             "int cleanup = clear_sockets(dir)", '"supervisor.cleanup"', "if (!error)", "error = cleanup")
     for call in re.findall(r'(?:VZHostLauncherEvent|launcher_event)\(([^;]+)\);', flow + launcher + supervisor):
         if re.search(r'argv|[Pp]ath|strerror|[Uu][Rr][Ll]\.|getenv|[Bb][Uu][Ii][Dd]|INSTALL_|[Pp]air|\.description', call):
@@ -127,7 +127,7 @@ HOST_EVENTS = {"begin", "spawn.ok", "start.fail", "wait", "cancel.request", "can
 RECEIPT_EVENTS = {"receipt.sent", "receipt.unavailable", "receipt.fail"}
 CHILD_EVENTS = RECEIPT_EVENTS | {
     "entry", "identity.ok", "identity.fail", "check.fail", "log.ready", "supervise.begin",
-    "mux.start", "mux.control", "mux.ready", "mux.wait", "mux.reason", "mux.diag", "mux.startup",
+    "mux.start", "mux.control", "mux.ready", "mux.wait", "mux.reason", "mux.diag", "mux.startup", "mux.probe",
     "installer.start", "installer.wait", "stop", "fail",
     "supervise.end", "trace.degraded",
 }
@@ -456,7 +456,7 @@ def check_receipt_sources(app, launcher, spawn, env):
             "receipt_byte(entry);",
             "geteuid()", "receipt_byte('J')", "return 1", "receipt_byte('I')",
             "dup2(log, STDERR_FILENO)", "receipt_byte('L')", "receipt_byte('S')",
-            "close_receipt();", "supervise_restore(tool, args)")
+            "close_receipt();", "supervise_restore(tool, args, &startupExit)")
 
 
 class ReceiptTests(unittest.TestCase):
@@ -826,14 +826,57 @@ class MuxTests(unittest.TestCase):
                 "record_mux_usage(pid, spawn, observed);", "errno = saved;", "waitpid(pid,",
                 "static int run_session(", "MuxSpawnTimes spawn = {0};",
                 "start_mux(&mux, &control, &receipt, &probeError, &spawn)",
-                'reap_child(mux, WNOHANG, "before", &spawn)', "usleep(50000)",
-                'reap_child(mux, WNOHANG, "before", &spawn)')
+                'reap_child(mux, WNOHANG, "before", &spawn, early)', "usleep(50000)",
+                'reap_child(mux, WNOHANG, "before", &spawn, early)')
+
+    def test_startup_exit_provenance(self):
+        # Never forward waitid's prediction, ECHILD, an installer failure or a cleanup signal.
+        ordered(SUPERVISOR, "static bool reap_child(", "waitpid(pid, &status, options)",
+                "if (!muxPhase)", "if (done != pid)", "return waitError == ECHILD;",
+                "WIFEXITED(status)", "WIFSIGNALED(status)", "return false;",
+                'if (early && !strcmp(muxPhase, "before"))',
+                "*early = (MuxStartupExit){ .child = pid, .status = status };")
+        ordered(SUPERVISOR, "static int run_session(", "error = wait_ready(control, dir, mux);",
+                "MuxStartupExit *early = error == EPIPE ? startupExit : NULL;",
+                "start_installer(", "terminate_child(installer, true)",
+                'reap_child(mux, WNOHANG, "before", &spawn, early)',
+                "!reaped && error == EPIPE && !stopping", "usleep(50000)",
+                'reap_child(mux, WNOHANG, "before", &spawn, early)', "close(control)",
+                "terminate_child(mux, false)", "int supervise_restore(",
+                "*startupExit = (MuxStartupExit){0};", "run_session(dir, tool, args, startupExit)")
+        self.assertEqual(SUPERVISOR.count("*early = (MuxStartupExit)"), 1)
+        self.assertIn('group ? NULL : "term", NULL, NULL)', SUPERVISOR)
+        self.assertIn('group ? NULL : "kill", NULL, NULL)', SUPERVISOR)
+        ordered(LAUNCHER, "supervise_restore(tool, args, &startupExit)", '"supervise.end rc=%d err=%d"',
+                "error == EPIPE && startupExit.child > 0", "WIFSIGNALED(startupExit.status)",
+                "WTERMSIG(startupExit.status)", "WEXITSTATUS(startupExit.status)",
+                "else if (error)", r"INSTALL_FAILED\tinstaller: %s\n", "return error ? 1 : 0;")
+
+    def test_startup_exit_failure_lines(self):
+        formats = re.findall(r'"(INSTALL_FAILED\\tinstaller: USBMux [^"]+)\\n"', LAUNCHER)
+        self.assertEqual(len(formats), 2)
+        for fmt, args, token in [
+                (formats[0], (1344, 9, " (SIGKILL)", "Broken pipe"), "signal=9 (SIGKILL)"),
+                (formats[0], (1344, 15, "", "Broken pipe"), "signal=15"),
+                (formats[1], (1344, 0, "Broken pipe"), "exit=0"),
+                (formats[1], (1344, 1, "Broken pipe"), "exit=1")]:
+            line = fmt.replace(r"\t", "\t") % args
+            self.assertIn("pid=1344 " + token, line)
+            self.assertIn("before cleanup", line)
+            self.assertTrue(line.endswith("Broken pipe"))
+            self.assertEqual(len(line.splitlines()), 1)
+            self.assertEqual(prior_result(pack("INSTALL_RESTORE_STOPPED Broken pipe", line)),
+                             ("failure", "supervisor"))
 
     def test_mux_hangup(self):
         body = SUPERVISOR.split("static void record_hangup(", 1)[1].split("\n}", 1)[0]
-        ordered(body, "int saved = errno;", "recv(control, &byte, 1, MSG_PEEK | MSG_DONTWAIT)",
-                "count < 0", '"unknown"', '"eof"', "byte == 'R'", '"R"', '"other"',
-                '"mux.startup child=%d stage=hangup pending=%s err=%d"', "errno = saved;")
+        ordered(body, "int saved = errno;", "uint64_t begin = mach_absolute_time();",
+                "recv(control, &byte, 1, MSG_PEEK | MSG_DONTWAIT)",
+                "int error = count < 0 ? errno : 0;", "uint64_t end = mach_absolute_time();",
+                '"unknown"', '"eof"', "byte == 'R'", '"R"', '"other"',
+                '"mux.startup child=%d stage=hangup pending=%s err=%d peekbegin=%llu peekend=%llu"',
+                "child, pending, error", "(unsigned long long)begin", "(unsigned long long)end",
+                "errno = saved;")
         self.assertEqual(body.count("recv("), 1)
         self.assertNotRegex(body, r"\b(?:read|send|write|close|sleep|usleep|poll)\(|\b(?:for|while)\s*\(")
         ordered(SUPERVISOR, "static int check_control(", "pid_t startingChild", "return ECANCELED;",
@@ -847,12 +890,15 @@ class MuxTests(unittest.TestCase):
 
     def test_mux_hangup_timing_replay(self):
         specs = re.findall(r'launcher_event\("(mux\.startup [^"]+)"', SUPERVISOR)
-        hangup, = [s for s in specs if "stage=hangup " in s]
+        hangup, = [s.replace("%llu", "%d") for s in specs if "stage=hangup " in s]
         timing, = [s.replace("%llu", "%d") for s in specs if "stage=timing " in s]
         high = 2**64 - 1
         for pending, err in (("R", 0), ("other", 0), ("eof", 0), ("unknown", 35), ("unknown", 4)):
-            peek = child(hangup % (78, pending, err))
+            peek = child(hangup % (78, pending, err, 32, 34))
+            longest = child(hangup % (2147483647, "unknown", 2147483647, high, high))
+            self.assertLess(len(pack(longest.replace("=77 ", "=2147483647 "))), 256)
             for ticks in [(10, 30, 12, 25, 40), (10, 30, 12, 30, 40), (10, 30, 12, 35, 40),
+                          (10, 30, 12, 31, 40), (10, 30, 12, 33, 40), (10, 30, 12, 34, 40),
                           (0,) * 5, (40, 30, 20, 10, 0), (high,) * 5]:
                 sample = child(timing % (78, *ticks))
                 self.assertLess(len(pack(sample.replace("=77 ", "=2147483647 ").replace("=78 ", "=2147483647 "))), 256)
@@ -922,6 +968,27 @@ class MuxTests(unittest.TestCase):
             self.assertEqual(classify(trial(ready + [cancel, stop, evidence], wait(), [cleanup])), "user.cancel")
             self.assertEqual(classify(trial(ready + [evidence], wait(0, "success"), [complete])), "success")
 
+    def test_probe_request_writes(self):
+        ordered(SUPERVISOR, "static int probe_mux(int control, uint64_t deadline)",
+                "SO_NOSIGPIPE", "F_SETFL, O_NONBLOCK", "size_t sent = 0;", "int delay = 0;",
+                "while (sent < sizeof(request))", "check_control(control, delay, 0)",
+                "if (error)", "break;", "clock_gettime_nsec_np(CLOCK_MONOTONIC) >= deadline",
+                "error = ETIMEDOUT;", "break;", "write(fd, request + sent, sizeof(request) - sent)",
+                "if (n > 0)", "sent += (size_t)n;", "delay = 0;",
+                "else if (n < 0 && (errno == EINTR || errno == EAGAIN))",
+                "delay = errno == EAGAIN ? 10 : 0;", "error = n < 0 ? errno : EIO;", "break;",
+                "if (error && error != ECANCELED)", "mux.probe stage=request", "sent, sizeof(request), error",
+                "while (!error && used < need)", "read(fd, response + used, need - used)",
+                "close(fd);", "if (error)", "return error;", "return check_control(control, 0, 0);")
+        self.assertNotIn("write(fd, request, sizeof(request))", SUPERVISOR)
+        fmt, = re.findall(r'launcher_event\("(mux\.probe [^"]+)"', SUPERVISOR)
+        self.assertEqual(fmt, "mux.probe stage=request sent=%zu expected=%zu err=%d")
+        for sent, error in [(0, 32), (8, 5), (100, 60)]:
+            info = child(fmt.replace("%zu", "%d") % (sent, 150, error))
+            fail = child("fail", f"stage=mux.probe err={error}")
+            self.assertEqual(classify(trial(ok + [info, fail], wait(1, "failure"))), "mux.probe")
+            self.assertEqual(classify(trial(ok + [cancel, stop, info], wait(), [cleanup])), "user.cancel")
+
     def test_control(self):
         ordered(SUPERVISOR, "return ECANCELED;", "fds[1].revents == POLLIN",
                 "read(mux, &ready, 1)", "errno == EINTR || errno == EAGAIN", "return EAGAIN;",
@@ -954,8 +1021,8 @@ class MuxTests(unittest.TestCase):
                 '"mux.wait child=%d phase=%s sig=%d"', "WTERMSIG(status)",
                 "kill(target, SIGTERM)", 'group ? NULL : "term"', "kill(target, SIGKILL)",
                 'group ? NULL : "kill"', "terminate_child(installer, true)",
-                'reap_child(mux, WNOHANG, "before", &spawn)', "error == EPIPE",
-                'reap_child(mux, WNOHANG, "before", &spawn)', "close(control)", "if (!reaped)",
+                'reap_child(mux, WNOHANG, "before", &spawn, early)', "error == EPIPE",
+                'reap_child(mux, WNOHANG, "before", &spawn, early)', "close(control)", "if (!reaped)",
                 "terminate_child(mux, false)", "INSTALL_RESTORE_STOPPED")
         self.assertNotIn("waitpid(pid, NULL", SUPERVISOR)
 

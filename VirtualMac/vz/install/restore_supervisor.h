@@ -10,5 +10,12 @@ typedef struct {
     int expected;
 } MuxEntryResult;
 
+// Local to the launcher. A positive child identifies a waitpid status collected
+// before any mux teardown signal after a broken startup channel.
+typedef struct {
+    int child;
+    int status;
+} MuxStartupExit;
+
 int launcher_event(const char *format, ...) __attribute__((format(printf, 1, 2)));
-int supervise_restore(const char *tool, char **args);
+int supervise_restore(const char *tool, char **args, MuxStartupExit *startupExit);

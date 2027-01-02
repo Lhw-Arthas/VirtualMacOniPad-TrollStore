@@ -218,10 +218,15 @@ static void record_hangup(pid_t child, int control)
 {
     int saved = errno;
     char byte;
+    // Bound the peek on the same clock as stage=timing. Neither timestamp
+    // is the instant the peer closed its endpoint or received a signal.
+    uint64_t begin = mach_absolute_time();
     ssize_t count = recv(control, &byte, 1, MSG_PEEK | MSG_DONTWAIT);
     int error = count < 0 ? errno : 0;
+    uint64_t end = mach_absolute_time();
     const char *pending = count < 0 ? "unknown" : count == 0 ? "eof" : byte == 'R' ? "R" : "other";
-    launcher_event("mux.startup child=%d stage=hangup pending=%s err=%d", child, pending, error);
+    launcher_event("mux.startup child=%d stage=hangup pending=%s err=%d peekbegin=%llu peekend=%llu",
+                   child, pending, error, (unsigned long long)begin, (unsigned long long)end);
     errno = saved;
 }
 
@@ -286,8 +291,33 @@ static int probe_mux(int control, uint64_t deadline)
         connect(fd, (struct sockaddr *)&address, sizeof(address)) ||
         fcntl(fd, F_SETFL, O_NONBLOCK) < 0) {
         error = errno;
-    } else if (write(fd, request, sizeof(request)) != sizeof(request)) {
-        error = EIO;
+    } else {
+        // A nonblocking stream may accept only a prefix. Share the readiness
+        // deadline with the response and never resend an accepted byte.
+        size_t sent = 0;
+        int delay = 0;
+        while (sent < sizeof(request)) {
+            error = check_control(control, delay, 0);
+            if (error)
+                break;
+            if (clock_gettime_nsec_np(CLOCK_MONOTONIC) >= deadline) {
+                error = ETIMEDOUT;
+                break;
+            }
+            ssize_t n = write(fd, request + sent, sizeof(request) - sent);
+            if (n > 0) {
+                sent += (size_t)n;
+                delay = 0;
+            } else if (n < 0 && (errno == EINTR || errno == EAGAIN)) {
+                delay = errno == EAGAIN ? 10 : 0;
+            } else {
+                error = n < 0 ? errno : EIO;
+                break;
+            }
+        }
+        if (error && error != ECANCELED)
+            launcher_event("mux.probe stage=request sent=%zu expected=%zu err=%d",
+                           sent, sizeof(request), error);
     }
     char response[4096];
     size_t used = 0, need = sizeof(header);
@@ -496,7 +526,8 @@ static void record_mux_usage(pid_t pid, const MuxSpawnTimes *spawn, uint64_t obs
 
 // A phase says when the mux was reaped, not who sent a signal. The installer
 // group has its own wait trace and retains its original cleanup policy.
-static bool reap_child(pid_t pid, int options, const char *muxPhase, const MuxSpawnTimes *spawn)
+static bool reap_child(pid_t pid, int options, const char *muxPhase, const MuxSpawnTimes *spawn,
+                       MuxStartupExit *early)
 {
     int peekError = 0;
     if (muxPhase && !strcmp(muxPhase, "before")) {
@@ -544,6 +575,8 @@ static bool reap_child(pid_t pid, int options, const char *muxPhase, const MuxSp
         launcher_event("mux.wait child=%d phase=%s sig=%d", pid, muxPhase, WTERMSIG(status));
     else
         return false;
+    if (early && !strcmp(muxPhase, "before"))
+        *early = (MuxStartupExit){ .child = pid, .status = status };
     return true;
 }
 
@@ -554,7 +587,7 @@ static void terminate_child(pid_t pid, bool group)
     pid_t target = group ? -pid : pid;
     kill(target, SIGTERM);
     for (unsigned i = 0; i < 10; ++i) {
-        if (reap_child(pid, WNOHANG, group ? NULL : "term", NULL)) {
+        if (reap_child(pid, WNOHANG, group ? NULL : "term", NULL, NULL)) {
             if (group)
                 kill(target, SIGKILL);
             return;
@@ -562,10 +595,10 @@ static void terminate_child(pid_t pid, bool group)
         usleep(100000);
     }
     kill(target, SIGKILL);
-    reap_child(pid, 0, group ? NULL : "kill", NULL);
+    reap_child(pid, 0, group ? NULL : "kill", NULL, NULL);
 }
 
-static int run_session(int dir, const char *tool, char **args)
+static int run_session(int dir, const char *tool, char **args, MuxStartupExit *startupExit)
 {
     pid_t mux = 0, installer = 0;
     MuxSpawnTimes spawn = {0};
@@ -582,6 +615,8 @@ static int run_session(int dir, const char *tool, char **args)
         launcher_event("mux.diag child=%d probe=failed entry=unknown log=unknown err=%d premain=unknown prelog=unknown",
                        mux, probeError);
     error = wait_ready(control, dir, mux);
+    // Decide here. A later EPIPE from a running session is not a startup failure.
+    MuxStartupExit *early = error == EPIPE ? startupExit : NULL;
     if (!error) {
         finish_receipt(mux, receipt);
         receipt = -1;
@@ -625,10 +660,10 @@ static int run_session(int dir, const char *tool, char **args)
     terminate_child(installer, true);
     // EOF can precede waitability. Give an exiting peer one bounded grace
     // period before closing our endpoint or sending any teardown signal.
-    bool reaped = reap_child(mux, WNOHANG, "before", &spawn);
+    bool reaped = reap_child(mux, WNOHANG, "before", &spawn, early);
     if (!reaped && error == EPIPE && !stopping) {
         usleep(50000);
-        reaped = reap_child(mux, WNOHANG, "before", &spawn);
+        reaped = reap_child(mux, WNOHANG, "before", &spawn, early);
     }
     close(control);
     if (!reaped)
@@ -639,8 +674,9 @@ static int run_session(int dir, const char *tool, char **args)
     return error;
 }
 
-int supervise_restore(const char *tool, char **args)
+int supervise_restore(const char *tool, char **args, MuxStartupExit *startupExit)
 {
+    *startupExit = (MuxStartupExit){0};
     signal(SIGTERM, stop_restore);
     signal(SIGINT, stop_restore);
     signal(SIGHUP, stop_restore);
@@ -663,7 +699,7 @@ int supervise_restore(const char *tool, char **args)
     else if ((error = clear_sockets(dir)) != 0)
         report_failure("supervisor.sockets", error);
     else {
-        error = run_session(dir, tool, args);
+        error = run_session(dir, tool, args, startupExit);
         int cleanup = clear_sockets(dir);
         if (cleanup)
             report_failure("supervisor.cleanup", cleanup);

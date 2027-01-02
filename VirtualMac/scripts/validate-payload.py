@@ -1917,8 +1917,8 @@ def check_host_sources():
         require(re.findall(rf'^#define VZ_{key}_RELATIVE\s+"([^"]+)"$', env, re.M) == ["Install/" + tool],
                 f"VZHostCompat: wrong {key} path")
     function("install_launcher.c", "main", 'VZChildPath(tool, sizeof(tool), "VZ_RUNTIME_ROOT", VZ_INSTALL_TOOL_RELATIVE)',
-             "supervise_restore(tool, args)")
-    function("restore_supervisor.c", "supervise_restore", "run_session(dir, tool, args)")
+             "supervise_restore(tool, args, &startupExit)")
+    function("restore_supervisor.c", "supervise_restore", "run_session(dir, tool, args, startupExit)")
     function("restore_supervisor.c", "run_session", "start_installer(&installer, tool, args)")
     function("restore_supervisor.c", "start_installer", "posix_spawn(child, tool, NULL, &attributes, args, environ)")
     function(installer, "LoadImage",
