@@ -3512,11 +3512,114 @@ static void VZWriteInstallationAttempt(NSString *attemptPath, NSString *state,
     if (!attemptPath.length) return;
     NSMutableDictionary *record = [NSMutableDictionary dictionaryWithDictionary:
         [NSDictionary dictionaryWithContentsOfFile:[attemptPath stringByAppendingPathComponent:@"Attempt.plist"]] ?: @{}];
+    // A receipt-only update must not replace missing or unreadable attempt data.
+    if (!state && !record[@"State"]) return;
     [record addEntriesFromDictionary:details ?: @{}];
-    record[@"State"] = state;
-    record[@"UpdatedAt"] = NSDate.date;
+    if (state) {
+        record[@"State"] = state;
+        record[@"UpdatedAt"] = NSDate.date;
+    }
     [record writeToFile:[attemptPath stringByAppendingPathComponent:@"Attempt.plist"] atomically:YES];
 }
+// Install only. Both originals close on exec. In the child the last spawn
+// action replaces the unused reader with a copy of the sender. Its number is
+// reserved by this socketpair, so no fixed fd or control-pipe slot is needed.
+static int VZAddLauncherReceipt(posix_spawn_file_actions_t *actions, int *sender, int *error)
+{
+    int pair[2];
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair)) {
+        *error = errno;
+        return -1;
+    }
+    int noPipe = 1;
+    if (pair[0] <= STDERR_FILENO || pair[1] <= STDERR_FILENO) {
+        *error = EBADF;
+    } else if (fcntl(pair[0], F_SETFD, FD_CLOEXEC) < 0 ||
+               fcntl(pair[1], F_SETFD, FD_CLOEXEC) < 0 ||
+               fcntl(pair[0], F_SETFL, O_NONBLOCK) < 0 ||
+               fcntl(pair[1], F_SETFL, O_NONBLOCK) < 0 ||
+               setsockopt(pair[1], SOL_SOCKET, SO_NOSIGPIPE, &noPipe, sizeof(noPipe))) {
+        *error = errno;
+    } else {
+        *error = posix_spawn_file_actions_adddup2(actions, pair[1], pair[0]);
+        if (!*error) {
+            *sender = pair[1];
+            return pair[0];
+        }
+    }
+    close(pair[0]);
+    close(pair[1]);
+    return -1;
+}
+
+// Only accept prefixes of E[WDF](J|I(P|L[PS])). Never log untrusted bytes.
+static BOOL VZValidLauncherReceipt(const char *bytes, size_t count)
+{
+    if (count > 5) return NO;
+    char last = 0;
+    for (size_t i = 0; i < count; ++i) {
+        const char *allowed;
+        switch (last) {
+            case 0: allowed = "E"; break;
+            case 'E': allowed = "WDF"; break;
+            case 'W': case 'D': case 'F': allowed = "IJ"; break;
+            case 'I': allowed = "PL"; break;
+            case 'L': allowed = "PS"; break;
+            default: return NO;
+        }
+        if (!bytes[i] || !strchr(allowed, bytes[i])) return NO;
+        last = bytes[i];
+    }
+    return YES;
+}
+
+// Drain once after waitpid, never wait for EOF. This summary describes earlier
+// child events, not their timestamps. It is not an installation result.
+static void VZRecordLauncherReceipt(NSString *attemptID, NSString *attemptPath,
+                                    pid_t process, pid_t changed, int fd, int setupError,
+                                    int waitError, int exitCode, int signalCode, const char *prior)
+{
+    char bytes[7] = {0}; // five possible stages and one overflow sentinel
+    size_t count = 0;
+    BOOL eof = NO;
+    int error = setupError;
+    if (fd >= 0) {
+        while (count < sizeof(bytes) - 1) {
+            ssize_t n = recv(fd, bytes + count, sizeof(bytes) - 1 - count, MSG_DONTWAIT);
+            if (n <= 0) {
+                if (n == 0) eof = YES;
+                else error = errno;
+                break;
+            }
+            count += (size_t)n;
+        }
+        close(fd);
+    }
+    NSString *status;
+    if (changed != process) status = @"wait.error";
+    else if (fd < 0) status = @"disabled";
+    else if (!VZValidLauncherReceipt(bytes, count)) status = @"conflict";
+    else if (!eof) status = count ? @"partial" : @"unknown";
+    else status = count ? @"received" : @"empty";
+    if (changed != process || [status isEqualToString:@"conflict"])
+        bytes[0] = 0;
+    NSString *events = [NSString stringWithUTF8String:bytes];
+    NSMutableDictionary *receipt = [NSMutableDictionary dictionaryWithDictionary:@{
+        @"Version": @1, @"Attempt": attemptID, @"PID": @(process), @"WaitPID": @(changed),
+        @"Prior": [NSString stringWithUTF8String:prior], @"Status": status,
+        @"Events": events, @"Errno": @(error)
+    }];
+    if (changed != process)
+        receipt[@"WaitError"] = @(waitError);
+    else if (signalCode)
+        receipt[@"Signal"] = @(signalCode);
+    else if (exitCode >= 0)
+        receipt[@"ExitCode"] = @(exitCode);
+    VZWriteInstallationAttempt(attemptPath, nil, @{@"LauncherReceipt": receipt});
+    printf("[VirtualMac] launcher receipt a=%s p=%d state=%s events=%s err=%d\n",
+           attemptID.UTF8String, process, status.UTF8String, count && bytes[0] ? bytes : "-", error);
+}
+
 - (BOOL)prefersStatusBarHidden
 {
     return self.isVMDisplayActive;
@@ -3810,6 +3913,7 @@ static void VZWriteInstallationAttempt(NSString *attemptPath, NSString *state,
     pid_t process = 0;
     // EOF on stdin tells the launcher to cancel only its own child.
     int control[2] = {-1, -1};
+    int receiptFD = -1, receiptSender = -1, receiptError = 0;
     const char *startStage = "pipe";
     int result = pipe(control) == 0 ? 0 : errno;
     if (!result && fcntl(control[1], F_SETFD, FD_CLOEXEC) < 0) {
@@ -3824,11 +3928,16 @@ static void VZWriteInstallationAttempt(NSString *attemptPath, NSString *state,
         if (!result && control[0] != STDIN_FILENO)
             result = posix_spawn_file_actions_addclose(&actions, control[0]);
         if (!result) {
+            receiptFD = VZAddLauncherReceipt(&actions, &receiptSender, &receiptError);
             startStage = "spawn";
-            result = VZSpawnBundledProcess(&process, VZInstallLauncher, &actions, arguments);
+            result = VZSpawnBundledProcessWithReceipt(&process, VZInstallLauncher, &actions, arguments, receiptFD);
         }
         posix_spawn_file_actions_destroy(&actions);
     }
+    if (receiptSender >= 0)
+        close(receiptSender);
+    if (result && receiptFD >= 0)
+        close(receiptFD);
     if (control[0] >= 0)
         close(control[0]);
     if (result && control[1] >= 0)
@@ -3876,6 +3985,8 @@ static void VZWriteInstallationAttempt(NSString *attemptPath, NSString *state,
         else
             VZHostLauncherEvent(attemptID, "wait p=%d wait=%d prior=%s%s",
                 process, changed, prior, firstFailure);
+        VZRecordLauncherReceipt(attemptID, attemptPath, process, changed, receiptFD, receiptError,
+                                waitError, exitCode, signalCode, prior);
         existing = existing ?: @"";
         if (exitCode != 0 || signalCode != 0 || changed != process ||
             ![existing containsString:@"INSTALL_SUCCEEDED"]) {

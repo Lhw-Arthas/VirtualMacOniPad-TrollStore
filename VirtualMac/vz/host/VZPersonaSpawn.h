@@ -16,4 +16,9 @@ int VZSpawnBundledProcess(pid_t *pid, VZBundledProcess process,
                           const posix_spawn_file_actions_t *actions,
                           char *const argv[]);
 
+// Only the installation host supplies a per-spawn receipt descriptor.
+int VZSpawnBundledProcessWithReceipt(pid_t *pid, VZBundledProcess process,
+                                      const posix_spawn_file_actions_t *actions,
+                                      char *const argv[], int receiptFD);
+
 #endif

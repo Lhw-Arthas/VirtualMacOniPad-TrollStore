@@ -18,6 +18,7 @@
 #define VZ_INSTALL_TOOL_RELATIVE "Install/install-macos"
 #define VZ_MUX_TOOL_RELATIVE "Install/install-usbmuxd"
 #define VZ_MUX_SOCKET "mux.sock"
+#define VZ_RECEIPT_ENV "VZ_LAUNCH_RECEIPT_FD"
 
 // Helpers and compatibility dylibs do not all link Foundation. Never fall
 // back to a system-wide directory when the app has not provided a root.
@@ -70,13 +71,14 @@ static inline FILE *VZOpenLog(const char *leaf, int truncateFile)
 }
 
 // One bounded append per event. Only the host supplies the attempt UUID.
-// The launcher can report its PID before reading any paths or environment.
-static inline void VZWriteLauncherEvent(int fd, const char *attemptID,
+// The launcher can report its PID before validating identity or storage paths.
+static inline int VZWriteLauncherEvent(int fd, const char *attemptID,
                                         const char *format, va_list args)
 {
     if (fd < 0)
-        return;
+        return 0;
     int saved = errno;
+    int written = 0;
     char line[256];
     int prefix = attemptID
         ? snprintf(line, sizeof(line), "LCH1 a=%s ev=", attemptID)
@@ -86,10 +88,12 @@ static inline void VZWriteLauncherEvent(int fd, const char *attemptID,
         int length = vsnprintf(line + prefix, remaining, format, args);
         if (length > 0 && (size_t)length < remaining) {
             line[prefix + length] = '\n';
-            (void)write(fd, line, (size_t)(prefix + length + 1));
+            size_t count = (size_t)(prefix + length + 1);
+            written = write(fd, line, count) == (ssize_t)count;
         }
     }
     errno = saved;
+    return written;
 }
 
 // The compound literal lives until the end of the calling block.

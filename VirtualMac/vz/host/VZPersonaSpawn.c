@@ -36,6 +36,13 @@ int VZSpawnBundledProcess(pid_t *pid, VZBundledProcess process,
                           const posix_spawn_file_actions_t *actions,
                           char *const argv[])
 {
+    return VZSpawnBundledProcessWithReceipt(pid, process, actions, argv, -1);
+}
+
+int VZSpawnBundledProcessWithReceipt(pid_t *pid, VZBundledProcess process,
+                                      const posix_spawn_file_actions_t *actions,
+                                      char *const argv[], int receiptFD)
+{
     const char *relative;
     switch (process) {
         case VZInstallLauncher: relative = VZ_LAUNCHER_RELATIVE; break;
@@ -78,7 +85,7 @@ int VZSpawnBundledProcess(pid_t *pid, VZBundledProcess process,
         "INSTALL_USB_POLL_US", "INSTALL_USB_TRACE_TRANSFERS",
     };
     const size_t count = sizeof(keys) / sizeof(keys[0]);
-    char *envp[sizeof(keys) / sizeof(keys[0]) + 1] = {0};
+    char *envp[sizeof(keys) / sizeof(keys[0]) + 2] = {0};
     size_t used = 0;
     for (size_t i = 0; i < count; ++i) {
         if (process != VZInstallLauncher && !strcmp(keys[i], "VZ_PAIR_ROOT"))
@@ -91,6 +98,12 @@ int VZSpawnBundledProcess(pid_t *pid, VZBundledProcess process,
             break;
         }
         ++used;
+    }
+    // Never take the descriptor from the app environment or pass it to XPC.
+    char receipt[sizeof(VZ_RECEIPT_ENV) + 16];
+    if (!result && process == VZInstallLauncher && receiptFD > STDERR_FILENO) {
+        snprintf(receipt, sizeof(receipt), VZ_RECEIPT_ENV "=%d", receiptFD);
+        envp[used] = receipt;  // Stack storage, excluded from the free loop.
     }
     posix_spawnattr_t attributes;
     if (!result && !(result = posix_spawnattr_init(&attributes))) {

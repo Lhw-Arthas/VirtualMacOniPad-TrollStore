@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Offline source and synthetic trace checks. Does not run the app or need a device archive."""
+from itertools import product
 from pathlib import Path
 import re
 import unittest
 
 VZ = Path(__file__).resolve().parents[1] / "vz"
 APP = (VZ / "host/VirtualMacApp.m").read_text(encoding="utf8")
+SPAWN = (VZ / "host/VZPersonaSpawn.c").read_text(encoding="utf8")
 ENV = (VZ / "host/VZRuntimeEnvironment.h").read_text(encoding="utf8")
 LAUNCHER = (VZ / "install/install_launcher.c").read_text(encoding="utf8")
 SUPERVISOR = (VZ / "install/restore_supervisor.c").read_text(encoding="utf8")
@@ -26,7 +28,7 @@ def ordered(body, *parts):
 
 def check_sources(app, env, launcher, supervisor):
     # Trace failures must never enter the control pipe or reach installer stdout.
-    writer = env.split("static inline void VZWriteLauncherEvent(", 1)[1].split("\n}", 1)[0]
+    writer = env.split("static inline int VZWriteLauncherEvent(", 1)[1].split("\n}", 1)[0]
     ordered(writer, "if (fd < 0)", "int saved = errno", "char line[256]",
             '"LCH1 a=%s ev="', '"LCH1 p=%d ev="', "vsnprintf(",
             "(size_t)length < remaining", r"= '\n'", "write(fd,", "errno = saved")
@@ -42,7 +44,7 @@ def check_sources(app, env, launcher, supervisor):
     ordered(flow, "name, attemptID", '"begin sink=', "createDirectoryAtPath:attemptPath",
             '"start.fail stage=attempt', 'startStage = "pipe"', "pipe(control)", "FD_CLOEXEC",
             'startStage = "fcntl"', 'startStage = "actions"', "control[0], STDIN_FILENO",
-            'startStage = "spawn"', "VZSpawnBundledProcess(&process, VZInstallLauncher, &actions, arguments)",
+            'startStage = "spawn"', "VZSpawnBundledProcessWithReceipt(&process, VZInstallLauncher, &actions, arguments, receiptFD)",
             '"start.fail stage=%s err=%d"', "return;", '"spawn.ok p=%d"', "waitpid(process,",
             "changed < 0 && errno == EINTR", "changed < 0 ? errno", "changed == process && WIFEXITED",
             "changed == process && WIFSIGNALED", "stringWithContentsOfFile:logPath",
@@ -374,6 +376,114 @@ def marker_cases():
         (pack('INSTALL_SUCCEEDED\tbundle=INSTALL_FAILED.bundle'), ('success', None)),
         (pack('INSTALL_FAILED\tstage=install\terror=INSTALL_SUCCEEDED'), ('failure', 'installer')),
         (pack('INSTALL_SUCCEEDED\tbundle='), ('none', None)), (pack('INSTALL_SUCCEEDED_X'), ('none', None))]
+
+
+def check_receipt_sources(app, launcher, spawn, env):
+    ordered(app, "static int VZAddLauncherReceipt", "socketpair(AF_UNIX, SOCK_STREAM",
+            "pair[0] <= STDERR_FILENO || pair[1] <= STDERR_FILENO",
+            "pair[0], F_SETFD, FD_CLOEXEC", "pair[1], F_SETFD, FD_CLOEXEC",
+            "pair[0], F_SETFL, O_NONBLOCK", "pair[1], F_SETFL, O_NONBLOCK",
+            "SO_NOSIGPIPE", "adddup2(actions, pair[1], pair[0])", "*sender = pair[1]",
+            "return pair[0]", "close(pair[0])", "close(pair[1])", "return -1")
+    ordered(app, 'if (!state && !record[@"State"]) return;', "if (state)", 'record[@"State"] = state',
+            'record[@"UpdatedAt"]',
+            "static BOOL VZValidLauncherReceipt", "if (count > 5)", "if (!bytes[i] ||",
+            "static void VZRecordLauncherReceipt", "char bytes[7] = {0}",
+            "recv(fd, bytes + count, sizeof(bytes) - 1 - count, MSG_DONTWAIT)",
+            "close(fd)", 'changed != process) status = @"wait.error"', 'fd < 0) status = @"disabled"',
+            '!VZValidLauncherReceipt(bytes, count)) status = @"conflict"',
+            '!eof) status = count ? @"partial" : @"unknown"', 'count ? @"received" : @"empty"',
+            'bytes[0] = 0', '@"Attempt": attemptID', '@"PID": @(process)', '@"WaitPID": @(changed)',
+            '@"Prior": [NSString stringWithUTF8String:prior]', "if (changed != process)",
+            'receipt[@"WaitError"] = @(waitError)', 'else if (signalCode)',
+            'receipt[@"Signal"] = @(signalCode)', 'else if (exitCode >= 0)',
+            'receipt[@"ExitCode"] = @(exitCode)',
+            'VZWriteInstallationAttempt(attemptPath, nil, @{@"LauncherReceipt": receipt})',
+            'printf("[VirtualMac] launcher receipt')
+    flow = app[app.index("NSString *attemptID = NSUUID.UUID.UUIDString;"):]
+    ordered(flow, "control[0], STDIN_FILENO", "receiptFD = VZAddLauncherReceipt(",
+            "VZSpawnBundledProcessWithReceipt(", "close(receiptSender)",
+            "if (result && receiptFD >= 0)", "close(receiptFD)", '"spawn.ok p=%d"',
+            "waitpid(process,", "VZLauncherPriorResult(existing,", '"wait p=%d wait=%d sig=',
+            "VZRecordLauncherReceipt(attemptID, attemptPath, process, changed, receiptFD, receiptError,",
+            "waitError, exitCode, signalCode, prior)",
+            r"INSTALL_FAILED\tlauncher exited", "self.installationProcess = 0", '"cancel.cleanup')
+    ordered(spawn, "VZSpawnBundledProcessWithReceipt(pid, process, actions, argv, -1)",
+            "sizeof(keys[0]) + 2", "process == VZInstallLauncher && receiptFD > STDERR_FILENO",
+            'VZ_RECEIPT_ENV "=%d"', "envp[used] = receipt;", "posix_spawn(pid, path, actions,")
+    if 'getenv(VZ_RECEIPT_ENV)' in spawn or 'setenv(VZ_RECEIPT_ENV' in app:
+        raise AssertionError("receipt must be per spawn")
+    ordered(env, "written = write(fd, line, count) == (ssize_t)count", "errno = saved", "return written")
+    ordered(launcher, "send(receiptFD, &event, 1, MSG_DONTWAIT) != 1", "close_receipt()",
+            "static void begin_receipt", "getenv(VZ_RECEIPT_ENV)", "fd > STDERR_FILENO",
+            "unsetenv(VZ_RECEIPT_ENV)", "fcntl(receiptFD, F_SETFD, FD_CLOEXEC)",
+            "getsockopt(receiptFD, SOL_SOCKET, SO_NOSIGPIPE", "receipt_byte('E')",
+            "int written = VZWriteLauncherEvent", "return written",
+            """receipt_byte(launcher_event("entry") ? 'W' : 'F')""", "receipt_byte('D')",
+            "static int check_failure", "receipt_byte('P')", "int main(",
+            '"--delete-artifact"', "if (!deleting) {", "begin_receipt();", "begin_trace();",
+            "geteuid()", "receipt_byte('J')", "return 1", "receipt_byte('I')",
+            "dup2(log, STDERR_FILENO)", "receipt_byte('L')", "receipt_byte('S')",
+            "close_receipt();", "supervise_restore(tool, args)")
+
+
+class ReceiptTests(unittest.TestCase):
+    def test_wiring(self):
+        check_receipt_sources(APP, LAUNCHER, SPAWN, ENV)
+
+    def test_regressions(self):
+        originals = [APP, LAUNCHER, SPAWN, ENV]
+        for index, token in [(0, "pair[1], F_SETFD, FD_CLOEXEC"), (0, "SO_NOSIGPIPE"),
+                             (0, "adddup2(actions, pair[1], pair[0])"), (0, "close(receiptSender)"),
+                             (0, "close(receiptFD)"), (0, "if (!bytes[i] ||"),
+                             (0, "VZWriteInstallationAttempt(attemptPath, nil,"),
+                             (0, 'receipt[@"Signal"] = @(signalCode)'), (0, "else if (exitCode >= 0)"),
+                             (1, "unsetenv(VZ_RECEIPT_ENV)"), (1, "receipt_byte('E')"),
+                             (1, "MSG_DONTWAIT"), (1, "close_receipt();"),
+                             (2, "receiptFD > STDERR_FILENO"), (3, "== (ssize_t)count")]:
+            with self.subTest(token=token):
+                bad = originals.copy()
+                self.assertIn(token, bad[index])
+                bad[index] = bad[index].replace(token, "")
+                with self.assertRaises(AssertionError):
+                    check_receipt_sources(*bad)
+
+    def test_transition_table(self):
+        # Read the actual decoder's transitions and compare to all legitimate
+        # prefixes, including death between any two writes.
+        body = APP.split("static BOOL VZValidLauncherReceipt", 1)[1].split("\n}", 1)[0]
+        transitions = {}
+        for cases_text, allowed in re.findall(r'((?:case [^:]+: )+)allowed = "([A-Z]+)";', body):
+            for key in re.findall(r"case (0|'[A-Z]'):", cases_text):
+                transitions[key.strip("'")] = allowed
+        self.assertEqual(set(transitions), set("0EWDIFL"))
+        valid = {""}
+        for trace, tail in product("WDF", ("J", "IP", "ILP", "ILS")):
+            seq = "E" + trace + tail
+            valid.update(seq[:n] for n in range(1, len(seq) + 1))
+        self.assertEqual(len(valid), 23)
+
+        def accepts(seq):
+            last = "0"
+            for event in seq:
+                if event not in transitions.get(last, ""):
+                    return False
+                last = event
+            return len(seq) <= 5
+
+        for n in range(6):
+            for seq in product("EWDFIJLSP", repeat=n):
+                self.assertEqual(accepts(seq), "".join(seq) in valid, seq)
+        for seq in ("E\0", "EWX", "EWILSS", "W", "EWIJP"):
+            self.assertFalse(accepts(seq))
+
+    def test_existing_outcomes(self):
+        for item in [*cases(), *edge_cases()]:
+            expected, lines = item[-2:]
+            idx = next((i + 1 for i, line in enumerate(lines) if "ev=wait" in line), len(lines))
+            for status in ("disabled", "unknown", "empty", "partial", "received", "conflict", "wait.error"):
+                summary = f"[VirtualMac] launcher receipt a=A p=77 state={status} events=- err=0"
+                self.assertEqual(classify([*lines[:idx], summary, *lines[idx:]]), expected)
 
 
 class TraceTests(unittest.TestCase):

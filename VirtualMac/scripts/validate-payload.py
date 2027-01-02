@@ -1868,6 +1868,8 @@ def check_host_sources():
             and "int VZSpawnBundledProcess(" in sources["VZPersonaSpawn.h"],
             "VZHostCompat: shared spawn interface")
     function("VZPersonaSpawn.c", "VZSpawnBundledProcess",
+             "return VZSpawnBundledProcessWithReceipt(pid, process, actions, argv, -1);")
+    function("VZPersonaSpawn.c", "VZSpawnBundledProcessWithReceipt",
              "case VZInstallLauncher: relative = VZ_LAUNCHER_RELATIVE; break;",
              'VZChildPath(path, sizeof(path), "VZ_RUNTIME_ROOT", relative)',
              "static const char *const keys[] = {", '"VZ_RUNTIME_ROOT",', "};",
@@ -1908,7 +1910,7 @@ def check_host_sources():
     function("VZRuntimePaths.m", "VZBundleResourcePath",
              "{ return [VZBundleRuntimePath() stringByAppendingPathComponent:name]; }")
     require("VZBundleResourcePath(@VZ_LAUNCHER_RELATIVE)" in sources[app] and
-            "VZSpawnBundledProcess(&process, VZInstallLauncher, &actions, arguments)" in sources[app],
+            "VZSpawnBundledProcessWithReceipt(&process, VZInstallLauncher, &actions, arguments, receiptFD)" in sources[app],
             "VZHostCompat: missing app launcher path")
     env = sources["VZRuntimeEnvironment.h"]
     for key, tool in (("LAUNCHER", "install-launcher"), ("INSTALL_TOOL", "install-macos")):

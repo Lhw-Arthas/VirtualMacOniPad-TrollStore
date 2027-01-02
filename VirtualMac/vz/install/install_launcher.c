@@ -7,18 +7,65 @@
 #include <fcntl.h>
 #include <stdbool.h>
 #include <strings.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 // Only the install invocation inherits the app's diagnostic stream.
 static int traceFD = -1;
 
-void launcher_event(const char *format, ...)
+// The receipt stream is independent of stderr and the stdin cancel pipe.
+// Stop at the first lost byte so a later event cannot fabricate a valid prefix.
+static int receiptFD = -1;
+
+static void close_receipt(void)
+{
+    int saved = errno;
+    if (receiptFD >= 0)
+        close(receiptFD);
+    receiptFD = -1;
+    errno = saved;
+}
+
+static void receipt_byte(char event)
+{
+    int saved = errno;
+    if (receiptFD >= 0 && send(receiptFD, &event, 1, MSG_DONTWAIT) != 1)
+        close_receipt();
+    errno = saved;
+}
+
+static void begin_receipt(void)
+{
+    int saved = errno;
+    const char *value = getenv(VZ_RECEIPT_ENV);
+    if (value) {
+        char *end;
+        long fd = strtol(value, &end, 10);
+        int valid = *value >= '1' && *value <= '9' && !*end &&
+                    fd > STDERR_FILENO && fd <= INT_MAX;
+        unsetenv(VZ_RECEIPT_ENV);
+        int noPipe = 0;
+        socklen_t size = sizeof(noPipe);
+        if (valid) {
+            receiptFD = (int)fd;
+            if (fcntl(receiptFD, F_SETFD, FD_CLOEXEC) < 0 ||
+                getsockopt(receiptFD, SOL_SOCKET, SO_NOSIGPIPE, &noPipe, &size) || !noPipe)
+                close_receipt();
+            else
+                receipt_byte('E');
+        }
+    }
+    errno = saved;
+}
+
+int launcher_event(const char *format, ...)
 {
     va_list args;
     va_start(args, format);
-    VZWriteLauncherEvent(traceFD, NULL, format, args);
+    int written = VZWriteLauncherEvent(traceFD, NULL, format, args);
     va_end(args);
+    return written;
 }
 
 static void begin_trace(void)
@@ -29,7 +76,9 @@ static void begin_trace(void)
     if (flags >= 0 && (flags & O_APPEND) && !fstat(STDERR_FILENO, &info) &&
         S_ISREG(info.st_mode) && info.st_nlink == 1) {
         traceFD = STDERR_FILENO;
-        launcher_event("entry");
+        receipt_byte(launcher_event("entry") ? 'W' : 'F');
+    } else {
+        receipt_byte('D');
     }
     errno = saved;
 }
@@ -54,6 +103,7 @@ static void preserve_trace(void)
 
 static int check_failure(const char *stage, int error)
 {
+    receipt_byte('P');
     if (error)
         launcher_event("check.fail stage=%s rc=2 err=%d", stage, error);
     else
@@ -130,12 +180,16 @@ static bool decimal(const char *text)
 int main(int argc, char **argv)
 {
     bool deleting = argc == 3 && !strcmp(argv[1], "--delete-artifact");
-    if (!deleting)
+    if (!deleting) {
+        begin_receipt();
         begin_trace();
+    }
     if (geteuid() != 0 || getegid() != 0) {
+        receipt_byte('J');
         launcher_event("identity.fail rc=1");
         return 1;
     }
+    receipt_byte('I');
     launcher_event("identity.ok");
     const char *root = getenv("VZ_STORAGE_ROOT");
     const char *documents = getenv("VZ_DOCUMENTS_ROOT");
@@ -214,6 +268,7 @@ int main(int argc, char **argv)
     close(log);
     setlinebuf(stdout);
     setlinebuf(stderr);
+    receipt_byte('L');
     launcher_event("log.ready");
 
     // This process must never use the normal boot guest policy or endpoints.
@@ -245,6 +300,8 @@ int main(int argc, char **argv)
         return check_failure("tool", 0);
     char *args[] = {tool, argv[1], argv[2], argv[3], NULL};
     launcher_event("supervise.begin");
+    receipt_byte('S');
+    close_receipt();
     int error = supervise_restore(tool, args);
     launcher_event("supervise.end rc=%d err=%d", error ? 1 : 0, error);
     if (traceFD >= 3)
