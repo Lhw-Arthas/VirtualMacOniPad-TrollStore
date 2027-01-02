@@ -8,6 +8,7 @@
 #include <spawn.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <sys/event.h>
 #include <sys/file.h>
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -302,7 +303,7 @@ static int wait_ready(int control, int dir)
 // Private Darwin ABI, xnu-8792.61.2 bsd/sys/proc_info.h and sys/reason.h.
 // Query only our waitable mux child, never a numeric PID after it is reaped.
 typedef int (*MuxPidInfo)(int, int, uint64_t, void *, int);
-enum { MuxReasonInfo = 24, MuxReasonBasic = 25, MuxReasonSignal = 2 };
+enum { MuxNoteExit = 21, MuxReasonInfo = 24, MuxReasonBasic = 25, MuxReasonSignal = 2 };
 typedef struct __attribute__((packed)) {
     uint32_t ns;
     uint64_t code, flags;
@@ -346,9 +347,8 @@ static int signal_sender(const unsigned char *data, size_t length)
     return -1;
 }
 
-static void record_reason(pid_t pid)
+static void record_reason(pid_t pid, MuxPidInfo query)
 {
-    MuxPidInfo query = (MuxPidInfo)dlsym(RTLD_DEFAULT, "proc_pidinfo");
     MuxBasic basic = {0};
     errno = 0;
     if (!query || query(pid, MuxReasonBasic, 0, &basic, sizeof(basic)) != sizeof(basic)) {
@@ -378,6 +378,24 @@ static void record_reason(pid_t pid)
         launcher_event("mux.reason child=%d stage=detail sender=%d", pid, sender);
 }
 
+// XNU PROC_PIDNOTEEXIT reads process flags even when there is no os_reason.
+// Request details alone. waitpid remains authoritative for the exit status.
+static void record_exit_note(pid_t pid, MuxPidInfo query)
+{
+    uint32_t flags = 0;
+    errno = 0;
+    int count = query ? query(pid, MuxNoteExit, NOTE_EXIT_DETAIL, &flags, sizeof(flags)) : 0;
+    if (count != (int)sizeof(flags)) {
+        int error = !query ? ENOSYS : (count <= 0 && errno ? errno : EPROTO);
+        launcher_event("mux.reason child=%d stage=note err=%d", pid, error);
+        return;
+    }
+    // Keep all bits (including memory subtypes). Zero gives no attribution.
+    launcher_event("mux.reason child=%d stage=note flags=0x%08x memory=%d cserror=%d decryptfail=%d",
+                   pid, (unsigned)flags, !!(flags & NOTE_EXIT_MEMORY),
+                   !!(flags & NOTE_EXIT_CSERROR), !!(flags & NOTE_EXIT_DECRYPTFAIL));
+}
+
 // A phase says when the mux was reaped, not who sent a signal. The installer
 // group has its own wait trace and retains its original cleanup policy.
 static bool reap_child(pid_t pid, int options, const char *muxPhase)
@@ -395,8 +413,13 @@ static bool reap_child(pid_t pid, int options, const char *muxPhase)
             return false;
         else if (info.si_pid != pid)
             peekError = EPROTO;
-        else
-            record_reason(pid);
+        else {
+            int saved = errno;
+            MuxPidInfo query = (MuxPidInfo)dlsym(RTLD_DEFAULT, "proc_pidinfo");
+            record_reason(pid, query);
+            record_exit_note(pid, query);
+            errno = saved;
+        }
     }
     int status;
     pid_t done;

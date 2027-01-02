@@ -653,17 +653,58 @@ class MuxTests(unittest.TestCase):
         ordered(SUPERVISOR, "MuxReasonInfo = 24, MuxReasonBasic = 25, MuxReasonSignal = 2",
                 "sizeof(MuxBasic) == 24 && sizeof(MuxDetail) == 32",
                 "0x53A20900u", "0xF19158EDu", "0x36u", "size != 16", "0x37u",
-                'dlsym(RTLD_DEFAULT, "proc_pidinfo")', "query(pid, MuxReasonBasic,",
+                "static void record_reason(pid_t pid, MuxPidInfo query)", "query(pid, MuxReasonBasic,",
                 "ENOSYS", "stage=basic err=", "stage=basic ns=", "basic.ns != MuxReasonSignal",
                 "basic.code != SIGKILL", "basic.size > sizeof(data)", "query(pid, MuxReasonInfo,",
                 "memcmp(&detail.basic, &basic", "signal_sender(data, basic.size)",
                 "stage=detail err=", "stage=detail sender=", "static bool reap_child(",
                 'muxPhase && !strcmp(muxPhase, "before")', "waitid(P_PID, (id_t)pid, &info,",
                 "WEXITED | WNOWAIT | WNOHANG", "errno == EINTR", "peekError = errno",
-                "!info.si_pid", "return false;", "info.si_pid != pid", "record_reason(pid)",
+                "!info.si_pid", "return false;", "info.si_pid != pid", "peekError = EPROTO;",
+                "else {", "int saved = errno;", 'dlsym(RTLD_DEFAULT, "proc_pidinfo")',
+                "record_reason(pid, query);", "record_exit_note(pid, query);", "errno = saved;",
                 "waitpid(pid, &status, options)", "stage=peek err=", "waitError == ECHILD")
-        self.assertEqual(SUPERVISOR.count("record_reason(pid);"), 1)
+        self.assertEqual(SUPERVISOR.count("record_reason(pid, query);"), 1)
+        self.assertEqual(SUPERVISOR.count("record_exit_note(pid, query);"), 1)
         self.assertEqual(SUPERVISOR.count("waitpid(pid,"), 1)
+
+    def test_exit_note_query(self):
+        self.assertIn("#include <sys/event.h>", SUPERVISOR)
+        self.assertIn("MuxNoteExit = 21,", SUPERVISOR)
+        note = SUPERVISOR.split("static void record_exit_note(", 1)[1].split("\n}", 1)[0]
+        ordered(note, "uint32_t flags = 0;", "errno = 0;",
+                "query ? query(pid, MuxNoteExit, NOTE_EXIT_DETAIL, &flags, sizeof(flags)) : 0",
+                "count != (int)sizeof(flags)", "!query ? ENOSYS", "count <= 0 && errno ? errno : EPROTO",
+                '"mux.reason child=%d stage=note err=%d", pid, error', "return;",
+                "stage=note flags=0x%08x memory=%d cserror=%d decryptfail=%d",
+                "(unsigned)flags", "!!(flags & NOTE_EXIT_MEMORY)", "!!(flags & NOTE_EXIT_CSERROR)",
+                "!!(flags & NOTE_EXIT_DECRYPTFAIL)")
+        self.assertEqual(note.count("query("), 1)
+        self.assertNotRegex(note, r"\b(?:kill|waitid|waitpid|sleep|usleep|write|send)\(")
+        self.assertIn("record_reason(pid, query);\n            record_exit_note(pid, query);", SUPERVISOR)
+
+    def test_exit_note_replay(self):
+        # Render the C producer formats with XNU 8792.61.2 sys/event.h masks.
+        success, = re.findall(r'launcher_event\("(mux\.reason child=%d stage=note flags=[^"]+)"', SUPERVISOR)
+        failure, = re.findall(r'launcher_event\("(mux\.reason child=%d stage=note err=%d)"', SUPERVISOR)
+        notes = [failure % (78, error) for error in (1, 2, 13, 38, 78, 100)]
+        for flags in (0, 0x10000, 0x20000, 0x40000, 0x70000, 0x80020000, 0x20020000, 0x80000000):
+            bits = tuple(int(bool(flags & mask)) for mask in (0x20000, 0x40000, 0x10000))
+            note = success % (78, flags, *bits)
+            self.assertIn(f"flags=0x{flags:08x}", note)
+            self.assertTrue(note.endswith("memory=%d cserror=%d decryptfail=%d" % bits))
+            notes.append(note)
+        for note in notes:
+            with self.subTest(note=note):
+                evidence = child(note)
+                self.assertLess(len(pack(evidence)), 256)
+                events = ok + [child("mux.start child=78"), child("mux.control stage=poll flags=17 err=32"),
+                               child("fail stage=mux.ready err=32"), child("mux.reason child=78 stage=basic err=2"),
+                               evidence, child("mux.wait child=78 phase=before sig=9"),
+                               child("mux.diag child=78 probe=ok entry=unobserved log=unknown err=0")]
+                self.assertEqual(read_event(pack(*trial(events, wait(1, "failure")))), "mux.ready")
+                self.assertEqual(classify(trial(ready + [cancel, stop, evidence], wait(), [cleanup])), "user.cancel")
+                self.assertEqual(classify(trial(ready + [evidence], wait(0, "success"), [complete])), "success")
 
     def test_reason_payload(self):
         def item(kind, data=b""):
